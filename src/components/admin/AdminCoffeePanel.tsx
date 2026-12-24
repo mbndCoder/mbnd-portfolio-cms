@@ -3,12 +3,15 @@ import {
   ArrowUp,
   ExternalLink,
   Plus,
+  QrCode,
+  RotateCcw,
   Save,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CoffeeCupIcon } from '../CoffeeIcon.tsx';
 import {
+  DEFAULT_COFFEE_SETTINGS,
   parseCoffeeSettings,
   sanitizeCoffeeSettingsForSave,
 } from '../../lib/coffee.ts';
@@ -72,6 +75,7 @@ export function AdminCoffeePanel({
       badgeEn: '',
       url: '',
       enabled: true,
+      showQr: true,
     };
     setDraft((prev) => ({ ...prev, paymentLinks: [...prev.paymentLinks, newItem] }));
   };
@@ -109,6 +113,7 @@ export function AdminCoffeePanel({
       noteFa: '',
       noteEn: '',
       enabled: true,
+      showQr: true,
     };
     setDraft((prev) => ({ ...prev, wallets: [...prev.wallets, newItem] }));
   };
@@ -158,6 +163,21 @@ export function AdminCoffeePanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setDraft({
+                  ...DEFAULT_COFFEE_SETTINGS,
+                  paymentLinks: DEFAULT_COFFEE_SETTINGS.paymentLinks.map((item) => ({ ...item })),
+                  wallets: DEFAULT_COFFEE_SETTINGS.wallets.map((item) => ({ ...item })),
+                })
+              }
+              data-testid="coffee-reset-defaults-btn"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:border-[var(--flame)] hover:text-[var(--ink)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>{isEn ? 'Load Defaults' : 'بارگذاری پیش‌فرض‌ها'}</span>
+            </button>
             <a
               href="/coffee"
               target="_blank"
@@ -165,15 +185,6 @@ export function AdminCoffeePanel({
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:border-[var(--flame)] hover:text-[var(--ink)]"
             >
               <span>/coffee</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <a
-              href="/coffee?lang=en"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:border-[var(--flame)] hover:text-[var(--ink)]"
-            >
-              <span dir="ltr">/coffee?lang=en</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
@@ -343,15 +354,29 @@ export function AdminCoffeePanel({
                 className="space-y-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
-                    <input
-                      type="checkbox"
-                      checked={link.enabled}
-                      onChange={(e) => updatePaymentLink(idx, { enabled: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--flame)]"
-                    />
-                    <span>{link.enabled ? (isEn ? 'Active' : 'فعال') : isEn ? 'Hidden' : 'غیرفعال'}</span>
-                  </label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                      <input
+                        type="checkbox"
+                        checked={link.enabled}
+                        onChange={(e) => updatePaymentLink(idx, { enabled: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--flame)]"
+                      />
+                      <span>{link.enabled ? (isEn ? 'Active' : 'فعال') : isEn ? 'Hidden' : 'غیرفعال'}</span>
+                    </label>
+
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                      <input
+                        type="checkbox"
+                        checked={link.showQr !== false}
+                        onChange={(e) => updatePaymentLink(idx, { showQr: e.target.checked })}
+                        data-testid={`coffee-link-qr-toggle-${link.id}`}
+                        className="h-4 w-4 accent-[var(--flame)]"
+                      />
+                      <QrCode className="h-3.5 w-3.5 text-[var(--flame)]" />
+                      <span>{isEn ? 'QR Code' : 'نمایش QR'}</span>
+                    </label>
+                  </div>
 
                   <div className="flex items-center gap-1">
                     <button
@@ -478,15 +503,29 @@ export function AdminCoffeePanel({
                 className="space-y-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
-                    <input
-                      type="checkbox"
-                      checked={wallet.enabled}
-                      onChange={(e) => updateWallet(idx, { enabled: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--flame)]"
-                    />
-                    <span>{wallet.enabled ? (isEn ? 'Active' : 'فعال') : isEn ? 'Hidden' : 'غیرفعال'}</span>
-                  </label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                      <input
+                        type="checkbox"
+                        checked={wallet.enabled}
+                        onChange={(e) => updateWallet(idx, { enabled: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--flame)]"
+                      />
+                      <span>{wallet.enabled ? (isEn ? 'Active' : 'فعال') : isEn ? 'Hidden' : 'غیرفعال'}</span>
+                    </label>
+
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                      <input
+                        type="checkbox"
+                        checked={wallet.showQr !== false}
+                        onChange={(e) => updateWallet(idx, { showQr: e.target.checked })}
+                        data-testid={`coffee-wallet-qr-toggle-${wallet.id}`}
+                        className="h-4 w-4 accent-[var(--flame)]"
+                      />
+                      <QrCode className="h-3.5 w-3.5 text-[var(--flame)]" />
+                      <span>{isEn ? 'QR Code' : 'نمایش QR'}</span>
+                    </label>
+                  </div>
 
                   <div className="flex items-center gap-1">
                     <button

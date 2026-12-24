@@ -267,8 +267,8 @@ function RouteSeoSync({ data, lang }: { data: PublicSiteData; lang: SiteLanguage
     } else if (pathname === '/coffee') {
       const coffee = parseCoffeeSettings(s.coffeeJson);
       if (coffee.enabled) {
-        title = `${pickCoffeeText(lang, coffee.titleFa, coffee.titleEn)} | ${brand}`;
-        desc = pickCoffeeText(lang, coffee.descriptionFa, coffee.descriptionEn) || desc;
+        title = `${pickCoffeeText('en', coffee.titleFa, coffee.titleEn)} | ${brand}`;
+        desc = pickCoffeeText('en', coffee.descriptionFa, coffee.descriptionEn) || desc;
       }
     }
 

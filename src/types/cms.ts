@@ -266,6 +266,7 @@ export interface CoffeePaymentLink {
   badgeEn: string;
   url: string;
   enabled: boolean;
+  showQr?: boolean;
 }
 
 export interface CoffeeWallet {
@@ -276,6 +277,7 @@ export interface CoffeeWallet {
   noteFa: string;
   noteEn: string;
   enabled: boolean;
+  showQr?: boolean;
 }
 
 export interface CoffeeSettings {

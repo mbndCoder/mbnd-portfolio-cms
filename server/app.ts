@@ -2020,12 +2020,10 @@ app.get('*', async (c) => {
       const coffee = parseCoffeeSettings(siteSettings.coffeeJson);
       if (!coffee.enabled) {
         httpStatus = 404;
-        pageTitle = `صفحه پیدا نشد | ${seo.brandName}`;
+        pageTitle = `Page Not Found | ${seo.brandName}`;
       } else {
-        const reqLangParam = c.req.query('lang');
-        const effectiveLang = reqLangParam === 'en' ? 'en' : reqLangParam === 'fa' ? 'fa' : siteSettings.defaultLanguage === 'en' ? 'en' : 'fa';
-        const coffeeTitle = pickCoffeeText(effectiveLang, coffee.titleFa, coffee.titleEn);
-        const coffeeDesc = pickCoffeeText(effectiveLang, coffee.descriptionFa, coffee.descriptionEn);
+        const coffeeTitle = pickCoffeeText('en', coffee.titleFa, coffee.titleEn);
+        const coffeeDesc = pickCoffeeText('en', coffee.descriptionFa, coffee.descriptionEn);
         pageTitle = `${coffeeTitle} | ${seo.brandName}`;
         pageDescription = coffeeDesc || siteSettings.siteDescription;
         jsonLd = {
@@ -2036,12 +2034,12 @@ app.get('*', async (c) => {
               name: pageTitle,
               description: pageDescription,
               url: canonicalUrl,
-              inLanguage: ['fa-IR', 'en-US'],
+              inLanguage: ['en-US', 'fa-IR'],
             },
             {
               '@type': 'BreadcrumbList',
               itemListElement: [
-                { '@type': 'ListItem', position: 1, name: effectiveLang === 'en' ? 'Home' : 'خانه', item: `${origin}/` },
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
                 { '@type': 'ListItem', position: 2, name: coffeeTitle, item: canonicalUrl },
               ],
             },

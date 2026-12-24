@@ -2,14 +2,84 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEFAULT_COFFEE_SETTINGS,
+  formatShortUrlHost,
+  getCoinBadgeLabel,
   getCoffeeTooltip,
   getVisiblePaymentLinks,
   getVisibleWallets,
+  isIranianPaymentLink,
   parseCoffeeSettings,
   pickCoffeeText,
   sanitizeCoffeeSettingsForSave,
   sanitizeExternalPaymentUrl,
 } from './coffee.ts';
+
+test('isIranianPaymentLink and getCoinBadgeLabel classify links and wallets accurately', () => {
+  assert.equal(isIranianPaymentLink('https://www.coffeete.ir/mbnd?type=Donate'), true);
+  assert.equal(isIranianPaymentLink('https://example.ir/pay'), true);
+  assert.equal(isIranianPaymentLink('https://ko-fi.com/user'), false);
+
+  assert.equal(getCoinBadgeLabel('TON / USDT (TON)', 'TON Network'), 'TON');
+  assert.equal(getCoinBadgeLabel('USDC / USDT / ETH', 'Base, Polygon, Arbitrum, BSC, ETH'), 'EVM');
+  assert.equal(getCoinBadgeLabel('Bitcoin (BTC)', 'Bitcoin (SegWit)'), 'BTC');
+  assert.equal(getCoinBadgeLabel('SOL / USDC / USDT (Solana)', 'Solana'), 'SOL');
+  assert.equal(getCoinBadgeLabel('TRON', 'TRON (TRC20)'), 'TRX');
+});
+
+test('default coffee settings contain exact Coffeete link and 5 exact crypto wallets (3 active, 2 off)', () => {
+  assert.equal(DEFAULT_COFFEE_SETTINGS.paymentLinks.length, 1);
+  assert.equal(
+    DEFAULT_COFFEE_SETTINGS.paymentLinks[0].url,
+    'https://www.coffeete.ir/mbnd?type=Donate',
+  );
+  assert.equal(DEFAULT_COFFEE_SETTINGS.paymentLinks[0].enabled, true);
+  assert.equal(DEFAULT_COFFEE_SETTINGS.paymentLinks[0].showQr, true);
+
+  assert.equal(DEFAULT_COFFEE_SETTINGS.wallets.length, 5);
+  assert.deepEqual(
+    DEFAULT_COFFEE_SETTINGS.wallets.map((w) => ({
+      address: w.address,
+      enabled: w.enabled,
+      showQr: w.showQr,
+    })),
+    [
+      {
+        address: 'UQCBl4hkhSkXMM02L3CKdSSy6tKhyy4BylOatjaEpBF3IEpZ',
+        enabled: true,
+        showQr: true,
+      },
+      {
+        address: '0x5Ee88317B817Fc3715FA3E0296844ccbc908E6F5',
+        enabled: true,
+        showQr: true,
+      },
+      {
+        address: 'bc1qmga6xd5vmac45zkja2jy9y2v80md6ytetfgq0z',
+        enabled: true,
+        showQr: true,
+      },
+      {
+        address: '6tkLvmP5tn2JAE8gWXPwypyepKhE6ytAmFzqWC5zCCUC',
+        enabled: false,
+        showQr: true,
+      },
+      {
+        address: 'TLbo2rdWES9QQDb2r3c42vF53dkXcdz5BG',
+        enabled: false,
+        showQr: true,
+      },
+    ],
+  );
+
+  // Ensure no accidental whitespace or extra characters exist in any address/URL
+  for (const link of DEFAULT_COFFEE_SETTINGS.paymentLinks) {
+    assert.equal(link.url, link.url.trim());
+  }
+  for (const wallet of DEFAULT_COFFEE_SETTINGS.wallets) {
+    assert.equal(wallet.address, wallet.address.trim());
+    assert.equal(/\s/.test(wallet.address), false);
+  }
+});
 
 test('parseCoffeeSettings falls back gracefully on missing, empty, or malformed input', () => {
   const fromUndefined = parseCoffeeSettings(undefined);
@@ -26,8 +96,8 @@ test('parseCoffeeSettings falls back gracefully on missing, empty, or malformed 
   assert.equal(fromPartial.showHeaderButton, true);
   assert.equal(fromPartial.tooltipFa, DEFAULT_COFFEE_SETTINGS.tooltipFa);
   assert.equal(fromPartial.tooltipEn, 'Support');
-  assert.deepEqual(fromPartial.paymentLinks, []);
-  assert.deepEqual(fromPartial.wallets, []);
+  assert.equal(fromPartial.paymentLinks.length, 1);
+  assert.equal(fromPartial.wallets.length, 5);
 });
 
 test('sanitizeExternalPaymentUrl blocks unsafe schemes and accepts safe URLs', () => {
@@ -37,6 +107,7 @@ test('sanitizeExternalPaymentUrl blocks unsafe schemes and accepts safe URLs', (
   assert.equal(sanitizeExternalPaymentUrl('https://coffeete.ir/user'), 'https://coffeete.ir/user');
   assert.equal(sanitizeExternalPaymentUrl('http://example.com/pay'), 'http://example.com/pay');
   assert.equal(sanitizeExternalPaymentUrl('example.com/support'), 'https://example.com/support');
+  assert.equal(formatShortUrlHost('https://www.coffeete.ir/mbnd?type=Donate'), 'coffeete.ir');
 });
 
 test('pickCoffeeText and getCoffeeTooltip fall back cleanly from empty EN to FA', () => {
@@ -49,7 +120,7 @@ test('pickCoffeeText and getCoffeeTooltip fall back cleanly from empty EN to FA'
   assert.equal(getCoffeeTooltip(coffee, 'en'), 'یک قهوه مهمونم کن!');
 });
 
-test('getVisiblePaymentLinks, getVisibleWallets, and sanitizeCoffeeSettingsForSave filter cleanly', () => {
+test('showQr defaults to true and persists false cleanly for both links and wallets', () => {
   const saved = sanitizeCoffeeSettingsForSave({
     ...DEFAULT_COFFEE_SETTINGS,
     paymentLinks: [
@@ -61,6 +132,7 @@ test('getVisiblePaymentLinks, getVisibleWallets, and sanitizeCoffeeSettingsForSa
         badgeEn: '',
         url: 'https://example.com/pay',
         enabled: true,
+        showQr: false,
       },
       {
         id: 'p2',
@@ -86,16 +158,17 @@ test('getVisiblePaymentLinks, getVisibleWallets, and sanitizeCoffeeSettingsForSa
         id: 'w1',
         label: 'USDT',
         network: 'TON',
-        address: 'UQDemoWalletAddress123',
+        address: 'UQCBl4hkhSkXMM02L3CKdSSy6tKhyy4BylOatjaEpBF3IEpZ',
         noteFa: 'فقط روی شبکه TON',
         noteEn: '',
         enabled: true,
+        showQr: false,
       },
       {
         id: 'w2',
         label: 'BTC',
         network: 'Bitcoin',
-        address: '',
+        address: 'bc1qmga6xd5vmac45zkja2jy9y2v80md6ytetfgq0z',
         noteFa: '',
         noteEn: '',
         enabled: true,
@@ -104,7 +177,7 @@ test('getVisiblePaymentLinks, getVisibleWallets, and sanitizeCoffeeSettingsForSa
         id: 'w3',
         label: 'ETH',
         network: 'Base',
-        address: '0x1234567890abcdef',
+        address: '0x5Ee88317B817Fc3715FA3E0296844ccbc908E6F5',
         noteFa: '',
         noteEn: '',
         enabled: false,
@@ -112,14 +185,13 @@ test('getVisiblePaymentLinks, getVisibleWallets, and sanitizeCoffeeSettingsForSa
     ],
   });
 
-  assert.equal(saved.paymentLinks.length, 2);
-  assert.equal(saved.wallets.length, 2);
-
   const visibleLinks = getVisiblePaymentLinks(saved);
   assert.equal(visibleLinks.length, 1);
   assert.equal(visibleLinks[0].id, 'p1');
+  assert.equal(visibleLinks[0].showQr, false);
 
   const visibleWallets = getVisibleWallets(saved);
-  assert.equal(visibleWallets.length, 1);
-  assert.equal(visibleWallets[0].id, 'w1');
+  assert.equal(visibleWallets.length, 2);
+  assert.equal(visibleWallets[0].showQr, false);
+  assert.equal(visibleWallets[1].showQr, true);
 });

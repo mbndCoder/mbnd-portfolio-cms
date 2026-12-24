@@ -16,8 +16,70 @@ export const DEFAULT_COFFEE_SETTINGS: CoffeeSettings = {
     'اگر نوشته‌ها، آموزش‌ها یا پروژه‌های اینجا برات مفید بوده، می‌تونی از ادامه این مسیر حمایت کنی.',
   descriptionEn:
     'If you found my writing, guides, or projects helpful, you can support future work here.',
-  paymentLinks: [],
-  wallets: [],
+  paymentLinks: [
+    {
+      id: 'pay-coffeete',
+      titleFa: 'یک قهوه مهمونم کن!',
+      titleEn: 'Buy Me a Coffee (Iran)',
+      badgeFa: 'پرداخت ریالی · کافیته',
+      badgeEn: 'Rial payment · Coffeete',
+      url: 'https://www.coffeete.ir/mbnd?type=Donate',
+      enabled: true,
+      showQr: true,
+    },
+  ],
+  wallets: [
+    {
+      id: 'wal-ton',
+      label: 'TON / USDT (TON)',
+      network: 'TON Network',
+      address: 'UQCBl4hkhSkXMM02L3CKdSSy6tKhyy4BylOatjaEpBF3IEpZ',
+      noteFa: 'فقط روی شبکه TON ارسال کنید.',
+      noteEn: 'Send on TON network only.',
+      enabled: true,
+      showQr: true,
+    },
+    {
+      id: 'wal-evm',
+      label: 'USDC / USDT / ETH',
+      network: 'Base, Polygon, Arbitrum, BSC, ETH',
+      address: '0x5Ee88317B817Fc3715FA3E0296844ccbc908E6F5',
+      noteFa: 'آدرس مشترک برای شبکه‌های Base، Polygon، Arbitrum، BSC و Ethereum.',
+      noteEn: 'Shared address for Base, Polygon, Arbitrum, BSC, and Ethereum.',
+      enabled: true,
+      showQr: true,
+    },
+    {
+      id: 'wal-btc',
+      label: 'Bitcoin (BTC)',
+      network: 'Bitcoin (SegWit)',
+      address: 'bc1qmga6xd5vmac45zkja2jy9y2v80md6ytetfgq0z',
+      noteFa: 'فقط روی شبکه اصلی بیت‌کوین (BTC SegWit) ارسال کنید.',
+      noteEn: 'Send via Bitcoin mainnet (SegWit) only.',
+      enabled: true,
+      showQr: true,
+    },
+    {
+      id: 'wal-sol',
+      label: 'SOL / USDC / USDT (Solana)',
+      network: 'Solana',
+      address: '6tkLvmP5tn2JAE8gWXPwypyepKhE6ytAmFzqWC5zCCUC',
+      noteFa: 'فقط روی شبکه سولانا (Solana) ارسال کنید.',
+      noteEn: 'Send on Solana network only.',
+      enabled: false,
+      showQr: true,
+    },
+    {
+      id: 'wal-tron',
+      label: 'TRON',
+      network: 'TRON (TRC20)',
+      address: 'TLbo2rdWES9QQDb2r3c42vF53dkXcdz5BG',
+      noteFa: 'فقط روی شبکه ترون (TRON / TRC20) ارسال کنید.',
+      noteEn: 'Send on TRON (TRC20) network only.',
+      enabled: false,
+      showQr: true,
+    },
+  ],
 };
 
 export const DEFAULT_COFFEE_SETTINGS_JSON = JSON.stringify(DEFAULT_COFFEE_SETTINGS);
@@ -66,6 +128,7 @@ export function normalizeCoffeePaymentLink(
     badgeEn: asString(obj.badgeEn, '', 80).trim(),
     url,
     enabled: obj.enabled !== false,
+    showQr: obj.showQr !== false,
   };
 }
 
@@ -80,6 +143,15 @@ export function normalizeCoffeeWallet(raw: unknown, index: number): CoffeeWallet
     noteFa: asString(obj.noteFa, '', 400).trim(),
     noteEn: asString(obj.noteEn, '', 400).trim(),
     enabled: obj.enabled !== false,
+    showQr: obj.showQr !== false,
+  };
+}
+
+function cloneDefaultCoffeeSettings(): CoffeeSettings {
+  return {
+    ...DEFAULT_COFFEE_SETTINGS,
+    paymentLinks: DEFAULT_COFFEE_SETTINGS.paymentLinks.map((item) => ({ ...item })),
+    wallets: DEFAULT_COFFEE_SETTINGS.wallets.map((item) => ({ ...item })),
   };
 }
 
@@ -90,40 +162,24 @@ export function normalizeCoffeeWallet(raw: unknown, index: number): CoffeeWallet
  */
 export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | null): CoffeeSettings {
   if (!raw) {
-    return {
-      ...DEFAULT_COFFEE_SETTINGS,
-      paymentLinks: [],
-      wallets: [],
-    };
+    return cloneDefaultCoffeeSettings();
   }
 
   let parsed: unknown = raw;
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
     if (!trimmed) {
-      return {
-        ...DEFAULT_COFFEE_SETTINGS,
-        paymentLinks: [],
-        wallets: [],
-      };
+      return cloneDefaultCoffeeSettings();
     }
     try {
       parsed = JSON.parse(trimmed);
     } catch {
-      return {
-        ...DEFAULT_COFFEE_SETTINGS,
-        paymentLinks: [],
-        wallets: [],
-      };
+      return cloneDefaultCoffeeSettings();
     }
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return {
-      ...DEFAULT_COFFEE_SETTINGS,
-      paymentLinks: [],
-      wallets: [],
-    };
+    return cloneDefaultCoffeeSettings();
   }
 
   const obj = parsed as Record<string, unknown>;
@@ -133,14 +189,14 @@ export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | nul
         .slice(0, 50)
         .map((item, idx) => normalizeCoffeePaymentLink(item, idx))
         .filter((item): item is CoffeePaymentLink => item !== null)
-    : [];
+    : DEFAULT_COFFEE_SETTINGS.paymentLinks.map((item) => ({ ...item }));
 
   const wallets = Array.isArray(obj.wallets)
     ? obj.wallets
         .slice(0, 50)
         .map((item, idx) => normalizeCoffeeWallet(item, idx))
         .filter((item): item is CoffeeWallet => item !== null)
-    : [];
+    : DEFAULT_COFFEE_SETTINGS.wallets.map((item) => ({ ...item }));
 
   return {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : DEFAULT_COFFEE_SETTINGS.enabled,
@@ -190,7 +246,10 @@ export function sanitizeCoffeeSettingsForSave(coffee: CoffeeSettings): CoffeeSet
     paymentLinks: coffee.paymentLinks
       .slice(0, 50)
       .map((item, idx) => normalizeCoffeePaymentLink(item, idx))
-      .filter((item): item is CoffeePaymentLink => item !== null && Boolean(item.url) && Boolean(item.titleFa || item.titleEn)),
+      .filter(
+        (item): item is CoffeePaymentLink =>
+          item !== null && Boolean(item.url) && Boolean(item.titleFa || item.titleEn),
+      ),
     wallets: coffee.wallets
       .slice(0, 50)
       .map((item, idx) => normalizeCoffeeWallet(item, idx))
@@ -222,7 +281,10 @@ export function getCoffeeTooltip(coffee: CoffeeSettings, lang: SiteLanguage): st
 
 export function getVisiblePaymentLinks(coffee: CoffeeSettings): CoffeePaymentLink[] {
   return coffee.paymentLinks.filter(
-    (link) => link.enabled && Boolean(sanitizeExternalPaymentUrl(link.url)) && Boolean(link.titleFa.trim() || link.titleEn.trim()),
+    (link) =>
+      link.enabled &&
+      Boolean(sanitizeExternalPaymentUrl(link.url)) &&
+      Boolean(link.titleFa.trim() || link.titleEn.trim()),
   );
 }
 
@@ -230,4 +292,46 @@ export function getVisibleWallets(coffee: CoffeeSettings): CoffeeWallet[] {
   return coffee.wallets.filter(
     (wallet) => wallet.enabled && Boolean(wallet.address.trim()) && Boolean(wallet.label.trim()),
   );
+}
+
+export function formatShortUrlHost(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    return u.hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
+}
+
+export function isIranianPaymentLink(url: string): boolean {
+  const host = formatShortUrlHost(url).toLowerCase();
+  return (
+    host.endsWith('.ir') ||
+    host.includes('coffeete') ||
+    host.includes('reymit') ||
+    host.includes('zarinpal') ||
+    host.includes('idpay') ||
+    host.includes('hamibash') ||
+    host.includes('daramet')
+  );
+}
+
+export function getCoinBadgeLabel(label: string, network: string): string {
+  const combined = `${label} ${network}`.toLowerCase();
+  if (combined.includes('bitcoin') || /\bbtc\b/.test(combined)) return 'BTC';
+  if (combined.includes('solana') || /\bsol\b/.test(combined)) return 'SOL';
+  if (combined.includes('tron') || /\btrc20\b|\btrx\b/.test(combined)) return 'TRX';
+  if (combined.includes('ton')) return 'TON';
+  if (
+    combined.includes('eth') ||
+    combined.includes('polygon') ||
+    combined.includes('base') ||
+    combined.includes('arbitrum') ||
+    combined.includes('bsc') ||
+    combined.includes('usdc')
+  ) {
+    return 'EVM';
+  }
+  const token = label.trim().split(/[\s/(-]/)[0] || 'PAY';
+  return token.slice(0, 4).toUpperCase();
 }
