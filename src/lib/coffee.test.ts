@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DEFAULT_COFFEE_SETTINGS,
   formatShortUrlHost,
+  getCoffeeFooterLabel,
   getCoinBadgeLabel,
   getCoffeeTooltip,
   getVisiblePaymentLinks,
@@ -286,4 +287,35 @@ test('mergeMissingCoffeeDefaults seeds missing wallets while preserving existing
   const fromBroken = mergeMissingCoffeeDefaults('{broken');
   assert.equal(fromBroken.changed, true);
   assert.deepEqual(fromBroken.settings, DEFAULT_COFFEE_SETTINGS);
+});
+
+test('showFooterButton defaults to true, persists false, and getCoffeeFooterLabel falls back cleanly', () => {
+  // Legacy coffeeJson missing footer fields defaults cleanly
+  const legacy = parseCoffeeSettings({ enabled: true, showHeaderButton: true, tooltipFa: 'حمایت' });
+  assert.equal(legacy.showFooterButton, true);
+  assert.equal(getCoffeeFooterLabel(legacy, 'fa'), 'یک قهوه مهمونم کن!');
+  assert.equal(getCoffeeFooterLabel(legacy, 'en'), 'Buy me a coffee');
+
+  // Explicit false persists through parse + sanitize
+  const hidden = sanitizeCoffeeSettingsForSave({
+    ...DEFAULT_COFFEE_SETTINGS,
+    showFooterButton: false,
+    footerLabelFa: 'دونیت قهوه',
+    footerLabelEn: 'Support Me',
+  });
+  assert.equal(hidden.showFooterButton, false);
+  assert.equal(getCoffeeFooterLabel(hidden, 'fa'), 'دونیت قهوه');
+  assert.equal(getCoffeeFooterLabel(hidden, 'en'), 'Support Me');
+
+  const reparsed = parseCoffeeSettings(JSON.stringify(hidden));
+  assert.equal(reparsed.showFooterButton, false);
+  assert.equal(getCoffeeFooterLabel(reparsed, 'fa'), 'دونیت قهوه');
+
+  // Empty EN footer label falls back to tooltip/FA cleanly
+  const faOnly = parseCoffeeSettings({
+    footerLabelFa: 'یه قهوه بزن!',
+    footerLabelEn: '',
+    tooltipEn: '',
+  });
+  assert.equal(getCoffeeFooterLabel(faOnly, 'en'), 'یه قهوه بزن!');
 });

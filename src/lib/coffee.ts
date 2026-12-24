@@ -8,6 +8,9 @@ import type {
 export const DEFAULT_COFFEE_SETTINGS: CoffeeSettings = {
   enabled: true,
   showHeaderButton: true,
+  showFooterButton: true,
+  footerLabelFa: 'یک قهوه مهمونم کن!',
+  footerLabelEn: 'Buy me a coffee',
   tooltipFa: 'یک قهوه مهمونم کن!',
   tooltipEn: 'Buy me a coffee',
   titleFa: 'یک قهوه مهمونم کن!',
@@ -204,6 +207,18 @@ export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | nul
       typeof obj.showHeaderButton === 'boolean'
         ? obj.showHeaderButton
         : DEFAULT_COFFEE_SETTINGS.showHeaderButton,
+    showFooterButton:
+      typeof obj.showFooterButton === 'boolean'
+        ? obj.showFooterButton
+        : DEFAULT_COFFEE_SETTINGS.showFooterButton,
+    footerLabelFa:
+      typeof obj.footerLabelFa === 'string' && obj.footerLabelFa.trim()
+        ? obj.footerLabelFa.trim().slice(0, 80)
+        : DEFAULT_COFFEE_SETTINGS.footerLabelFa,
+    footerLabelEn:
+      typeof obj.footerLabelEn === 'string'
+        ? obj.footerLabelEn.trim().slice(0, 80)
+        : DEFAULT_COFFEE_SETTINGS.footerLabelEn,
     tooltipFa:
       typeof obj.tooltipFa === 'string' && obj.tooltipFa.trim()
         ? obj.tooltipFa.trim().slice(0, 120)
@@ -288,6 +303,12 @@ export function sanitizeCoffeeSettingsForSave(coffee: CoffeeSettings): CoffeeSet
   return {
     enabled: Boolean(coffee.enabled),
     showHeaderButton: Boolean(coffee.showHeaderButton),
+    showFooterButton: coffee.showFooterButton !== false,
+    footerLabelFa:
+      (coffee.footerLabelFa ?? '').trim().slice(0, 80) ||
+      DEFAULT_COFFEE_SETTINGS.footerLabelFa ||
+      DEFAULT_COFFEE_SETTINGS.tooltipFa,
+    footerLabelEn: (coffee.footerLabelEn ?? '').trim().slice(0, 80),
     tooltipFa: coffee.tooltipFa.trim().slice(0, 120) || DEFAULT_COFFEE_SETTINGS.tooltipFa,
     tooltipEn: coffee.tooltipEn.trim().slice(0, 120),
     titleFa: coffee.titleFa.trim().slice(0, 180) || DEFAULT_COFFEE_SETTINGS.titleFa,
@@ -328,6 +349,15 @@ export function getCoffeeTooltip(coffee: CoffeeSettings, lang: SiteLanguage): st
     return coffee.tooltipEn.trim() || coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipEn;
   }
   return coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipFa;
+}
+
+export function getCoffeeFooterLabel(coffee: CoffeeSettings, lang: SiteLanguage): string {
+  const fa = (coffee.footerLabelFa ?? '').trim() || coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipFa;
+  const en = (coffee.footerLabelEn ?? '').trim() || coffee.tooltipEn.trim();
+  if (lang === 'en') {
+    return en || fa || DEFAULT_COFFEE_SETTINGS.tooltipEn;
+  }
+  return fa;
 }
 
 export function getVisiblePaymentLinks(coffee: CoffeeSettings): CoffeePaymentLink[] {

@@ -156,8 +156,8 @@ export function AdminCoffeePanel({
               </h2>
               <p className="mt-1 text-xs leading-6 text-[var(--ink-muted)]">
                 {isEn
-                  ? 'Manage the minimal header icon, /coffee page copy, direct payment links, and crypto wallet addresses with automatic client-side QR codes.'
-                  : 'مدیریت دکمه آیکونی هدر، متن‌های صفحه /coffee، لینک‌های پرداخت مستقیم و آدرس کیف‌پول‌ها با تولید خودکار کد QR.'}
+                  ? 'Manage the header icon, footer coffee button, /coffee page copy, direct payment links, and crypto wallet addresses with automatic client-side QR codes.'
+                  : 'مدیریت آیکون هدر، دکمه قهوه در فوتر، متن‌های صفحه /coffee، لینک‌های پرداخت مستقیم و آدرس کیف‌پول‌ها با تولید خودکار کد QR.'}
               </p>
             </div>
           </div>
@@ -191,7 +191,7 @@ export function AdminCoffeePanel({
         </div>
 
         {/* General Toggles */}
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] px-4 py-3">
             <span className="text-xs font-medium text-[var(--ink)]">
               {isEn ? 'Enable /coffee page' : 'فعال بودن صفحه /coffee'}
@@ -207,7 +207,7 @@ export function AdminCoffeePanel({
 
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] px-4 py-3">
             <span className="text-xs font-medium text-[var(--ink)]">
-              {isEn ? 'Show square icon button in header' : 'نمایش آیکون در هدر بالای سایت'}
+              {isEn ? 'Show icon in header' : 'نمایش آیکون در هدر'}
             </span>
             <input
               type="checkbox"
@@ -217,6 +217,21 @@ export function AdminCoffeePanel({
               }
               className="h-4 w-4 accent-[var(--flame)]"
               data-testid="coffee-header-toggle"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] px-4 py-3">
+            <span className="text-xs font-medium text-[var(--ink)]">
+              {isEn ? 'Show button in footer' : 'نمایش دکمه در فوتر'}
+            </span>
+            <input
+              type="checkbox"
+              checked={draft.showFooterButton !== false}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, showFooterButton: e.target.checked }))
+              }
+              className="h-4 w-4 accent-[var(--flame)]"
+              data-testid="coffee-footer-toggle"
             />
           </label>
         </div>
@@ -248,6 +263,36 @@ export function AdminCoffeePanel({
               dir="ltr"
               value={draft.tooltipEn}
               onChange={(e) => setDraft((prev) => ({ ...prev, tooltipEn: e.target.value }))}
+              placeholder="Buy me a coffee"
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-footer-label-fa" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Footer Button Text (FA)' : 'متن دکمه قهوه در فوتر (فارسی)'}
+            </label>
+            <input
+              id="coffee-footer-label-fa"
+              type="text"
+              dir="rtl"
+              value={draft.footerLabelFa ?? ''}
+              onChange={(e) => setDraft((prev) => ({ ...prev, footerLabelFa: e.target.value }))}
+              placeholder="یک قهوه مهمونم کن!"
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-footer-label-en" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Footer Button Text (EN optional)' : 'متن دکمه قهوه در فوتر (انگلیسی اختیاری)'}
+            </label>
+            <input
+              id="coffee-footer-label-en"
+              type="text"
+              dir="ltr"
+              value={draft.footerLabelEn ?? ''}
+              onChange={(e) => setDraft((prev) => ({ ...prev, footerLabelEn: e.target.value }))}
               placeholder="Buy me a coffee"
               className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
             />

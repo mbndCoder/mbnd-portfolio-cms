@@ -283,6 +283,9 @@ export interface CoffeeWallet {
 export interface CoffeeSettings {
   enabled: boolean;
   showHeaderButton: boolean;
+  showFooterButton?: boolean;
+  footerLabelFa?: string;
+  footerLabelEn?: string;
   tooltipFa: string;
   tooltipEn: string;
   titleFa: string;
