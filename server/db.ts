@@ -28,6 +28,7 @@ import { normalizeLogLevel, normalizeLogSource, sanitizeLogText } from './logs.t
 import { parseBlocksJson } from '../src/lib/blocks.ts';
 import {
   DEFAULT_COFFEE_SETTINGS_JSON,
+  mergeMissingCoffeeDefaults,
   parseCoffeeSettings,
   sanitizeCoffeeSettingsForSave,
 } from '../src/lib/coffee.ts';
@@ -922,41 +923,31 @@ async function runDatabaseInit(): Promise<void> {
       });
   }
 
-  // One-time upgrade: if an existing database stored the earlier empty coffeeJson
-  // placeholder (zero payment links & zero wallets), populate the requested defaults
-  // without ever overwriting custom entries once configured.
+  // One-time upgrade (v3): independently seed missing paymentLinks and/or wallets
+  // so production databases that already stored a payment link (e.g. Coffeete)
+  // with an empty wallets array still receive the requested default wallets,
+  // without ever overwriting non-empty custom entries.
   const coffeeMigrationRows = await db
     .select()
     .from(settings)
-    .where(inArray(settings.key, ['_coffee_defaults_seeded_v2', 'coffeeJson']));
-  const coffeeSeeded = coffeeMigrationRows.some((r) => r.key === '_coffee_defaults_seeded_v2');
+    .where(inArray(settings.key, ['_coffee_defaults_seeded_v3', 'coffeeJson']));
+  const coffeeSeeded = coffeeMigrationRows.some((r) => r.key === '_coffee_defaults_seeded_v3');
   if (!coffeeSeeded) {
     const existingCoffeeRow = coffeeMigrationRows.find((r) => r.key === 'coffeeJson');
-    let shouldSeedDefaults = !existingCoffeeRow?.value;
-    if (existingCoffeeRow?.value) {
-      try {
-        const parsed = JSON.parse(existingCoffeeRow.value) as {
-          paymentLinks?: unknown;
-          wallets?: unknown;
-        };
-        const hasLinks = Array.isArray(parsed.paymentLinks) && parsed.paymentLinks.length > 0;
-        const hasWallets = Array.isArray(parsed.wallets) && parsed.wallets.length > 0;
-        shouldSeedDefaults = !hasLinks && !hasWallets;
-      } catch {
-        shouldSeedDefaults = true;
-      }
-    }
+    const { settings: mergedCoffee, changed } = mergeMissingCoffeeDefaults(
+      existingCoffeeRow?.value,
+    );
 
     const migrationStatements: Array<{ sql: string; args: string[] }> = [];
-    if (shouldSeedDefaults) {
+    if (changed) {
       migrationStatements.push({
         sql: 'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-        args: ['coffeeJson', DEFAULT_COFFEE_SETTINGS_JSON, now],
+        args: ['coffeeJson', JSON.stringify(mergedCoffee), now],
       });
     }
     migrationStatements.push({
       sql: 'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-      args: ['_coffee_defaults_seeded_v2', '1', now],
+      args: ['_coffee_defaults_seeded_v3', '1', now],
     });
     await client.batch(migrationStatements, 'write');
   }

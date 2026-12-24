@@ -233,6 +233,57 @@ export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | nul
   };
 }
 
+/**
+ * Safely fills missing or empty `paymentLinks` and `wallets` independently
+ * with DEFAULT_COFFEE_SETTINGS while preserving any existing custom entries.
+ * Used by the one-time v3 DB migration so production databases that already
+ * saved a payment link (e.g. Coffeete) while wallets were still empty still
+ * receive the default crypto wallets automatically.
+ */
+export function mergeMissingCoffeeDefaults(raw?: string | null): {
+  settings: CoffeeSettings;
+  changed: boolean;
+} {
+  if (!raw || !raw.trim()) {
+    return { settings: cloneDefaultCoffeeSettings(), changed: true };
+  }
+
+  let rawObj: Record<string, unknown> | null = null;
+  try {
+    const parsed = JSON.parse(raw.trim());
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      rawObj = parsed as Record<string, unknown>;
+    }
+  } catch {
+    return { settings: cloneDefaultCoffeeSettings(), changed: true };
+  }
+
+  if (!rawObj) {
+    return { settings: cloneDefaultCoffeeSettings(), changed: true };
+  }
+
+  const parsedSettings = parseCoffeeSettings(rawObj);
+  const rawOmittedLinks = !Array.isArray(rawObj.paymentLinks);
+  const rawOmittedWallets = !Array.isArray(rawObj.wallets);
+  const needsLinks = parsedSettings.paymentLinks.length === 0;
+  const needsWallets = parsedSettings.wallets.length === 0;
+
+  const merged: CoffeeSettings = {
+    ...parsedSettings,
+    paymentLinks: needsLinks
+      ? DEFAULT_COFFEE_SETTINGS.paymentLinks.map((item) => ({ ...item }))
+      : parsedSettings.paymentLinks,
+    wallets: needsWallets
+      ? DEFAULT_COFFEE_SETTINGS.wallets.map((item) => ({ ...item }))
+      : parsedSettings.wallets,
+  };
+
+  return {
+    settings: merged,
+    changed: rawOmittedLinks || rawOmittedWallets || needsLinks || needsWallets,
+  };
+}
+
 export function sanitizeCoffeeSettingsForSave(coffee: CoffeeSettings): CoffeeSettings {
   return {
     enabled: Boolean(coffee.enabled),

@@ -8,6 +8,7 @@ import {
   getVisiblePaymentLinks,
   getVisibleWallets,
   isIranianPaymentLink,
+  mergeMissingCoffeeDefaults,
   parseCoffeeSettings,
   pickCoffeeText,
   sanitizeCoffeeSettingsForSave,
@@ -194,4 +195,95 @@ test('showQr defaults to true and persists false cleanly for both links and wall
   assert.equal(visibleWallets.length, 2);
   assert.equal(visibleWallets[0].showQr, false);
   assert.equal(visibleWallets[1].showQr, true);
+});
+
+test('mergeMissingCoffeeDefaults seeds missing wallets while preserving existing custom paymentLinks', () => {
+  // Exact production bug scenario: Coffeete link already saved, wallets still empty
+  const existingWithLinkOnly = JSON.stringify({
+    enabled: true,
+    showHeaderButton: true,
+    titleFa: 'عنوان سفارشی',
+    titleEn: 'Custom Title',
+    paymentLinks: [
+      {
+        id: 'custom-coffeete',
+        titleFa: 'قهوه من',
+        titleEn: 'My Coffee',
+        badgeFa: 'کافیته',
+        badgeEn: 'Coffeete',
+        url: 'https://www.coffeete.ir/mbnd?type=Donate',
+        enabled: true,
+        showQr: true,
+      },
+    ],
+    wallets: [],
+  });
+
+  const mergedFromLinkOnly = mergeMissingCoffeeDefaults(existingWithLinkOnly);
+  assert.equal(mergedFromLinkOnly.changed, true);
+  assert.equal(mergedFromLinkOnly.settings.titleFa, 'عنوان سفارشی');
+  assert.equal(mergedFromLinkOnly.settings.paymentLinks.length, 1);
+  assert.equal(mergedFromLinkOnly.settings.paymentLinks[0].id, 'custom-coffeete');
+  assert.equal(mergedFromLinkOnly.settings.wallets.length, 5);
+  assert.equal(mergedFromLinkOnly.settings.wallets.filter((w) => w.enabled).length, 3);
+
+  // Reverse scenario: wallets already saved, paymentLinks empty
+  const existingWithWalletOnly = JSON.stringify({
+    paymentLinks: [],
+    wallets: [
+      {
+        id: 'custom-wal',
+        label: 'Custom BTC',
+        network: 'BTC',
+        address: 'bc1qmga6xd5vmac45zkja2jy9y2v80md6ytetfgq0z',
+        enabled: true,
+        showQr: false,
+      },
+    ],
+  });
+  const mergedFromWalletOnly = mergeMissingCoffeeDefaults(existingWithWalletOnly);
+  assert.equal(mergedFromWalletOnly.changed, true);
+  assert.equal(mergedFromWalletOnly.settings.paymentLinks.length, 1);
+  assert.equal(
+    mergedFromWalletOnly.settings.paymentLinks[0].url,
+    'https://www.coffeete.ir/mbnd?type=Donate',
+  );
+  assert.equal(mergedFromWalletOnly.settings.wallets.length, 1);
+  assert.equal(mergedFromWalletOnly.settings.wallets[0].id, 'custom-wal');
+
+  // Fully configured scenario: never overwrite existing non-empty arrays
+  const alreadyComplete = JSON.stringify({
+    enabled: true,
+    showHeaderButton: true,
+    paymentLinks: [
+      {
+        id: 'p-1',
+        titleFa: 'لینک',
+        titleEn: 'Link',
+        url: 'https://example.com/pay',
+        enabled: true,
+      },
+    ],
+    wallets: [
+      {
+        id: 'w-1',
+        label: 'ETH',
+        network: 'Base',
+        address: '0x5Ee88317B817Fc3715FA3E0296844ccbc908E6F5',
+        enabled: true,
+      },
+    ],
+  });
+  const untouched = mergeMissingCoffeeDefaults(alreadyComplete);
+  assert.equal(untouched.changed, false);
+  assert.equal(untouched.settings.paymentLinks.length, 1);
+  assert.equal(untouched.settings.wallets.length, 1);
+
+  // Missing or malformed JSON falls back to full defaults
+  const fromEmpty = mergeMissingCoffeeDefaults('');
+  assert.equal(fromEmpty.changed, true);
+  assert.deepEqual(fromEmpty.settings, DEFAULT_COFFEE_SETTINGS);
+  const fromBroken = mergeMissingCoffeeDefaults('{broken');
+  assert.equal(fromBroken.changed, true);
+  assert.deepEqual(fromBroken.settings, DEFAULT_COFFEE_SETTINGS);
 });
