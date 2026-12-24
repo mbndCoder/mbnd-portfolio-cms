@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Save,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CoffeeCupIcon } from '../CoffeeIcon.tsx';
@@ -14,6 +15,7 @@ import {
   DEFAULT_COFFEE_SETTINGS,
   parseCoffeeSettings,
   sanitizeCoffeeSettingsForSave,
+  sanitizeExternalPaymentUrl,
 } from '../../lib/coffee.ts';
 import type {
   CoffeePaymentLink,
@@ -53,13 +55,50 @@ export function AdminCoffeePanel({
   const [draft, setDraft] = useState<CoffeeSettings>(() =>
     parseCoffeeSettings(settings.coffeeJson),
   );
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     setDraft(parseCoffeeSettings(settings.coffeeJson));
+    setValidationError(null);
   }, [settings.coffeeJson]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+
+    for (let i = 0; i < draft.paymentLinks.length; i += 1) {
+      const link = draft.paymentLinks[i];
+      const safeUrl = sanitizeExternalPaymentUrl(link.url);
+      if (!link.titleFa.trim() && !link.titleEn.trim()) {
+        setValidationError(
+          isEn
+            ? `Payment link #${i + 1} needs a title (Persian or English) before saving.`
+            : `لینک پرداخت شماره ${i + 1} قبل از ذخیره نیاز به عنوان (فارسی یا انگلیسی) دارد.`,
+        );
+        return;
+      }
+      if (!safeUrl) {
+        setValidationError(
+          isEn
+            ? `Payment link #${i + 1} needs a valid http(s) URL before saving.`
+            : `لینک پرداخت شماره ${i + 1} قبل از ذخیره نیاز به آدرس اینترنتی معتبر (http/https) دارد.`,
+        );
+        return;
+      }
+    }
+
+    for (let i = 0; i < draft.wallets.length; i += 1) {
+      const wallet = draft.wallets[i];
+      if (!wallet.label.trim() || !wallet.address.trim()) {
+        setValidationError(
+          isEn
+            ? `Crypto wallet #${i + 1} needs both a label and an address before saving.`
+            : `کیف‌پول شماره ${i + 1} قبل از ذخیره نیاز به نام ارز و آدرس کامل دارد.`,
+        );
+        return;
+      }
+    }
+
+    setValidationError(null);
     const cleaned = sanitizeCoffeeSettingsForSave(draft);
     setDraft(cleaned);
     await onSaveCoffee(JSON.stringify(cleaned));
@@ -165,13 +204,14 @@ export function AdminCoffeePanel({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setValidationError(null);
                 setDraft({
                   ...DEFAULT_COFFEE_SETTINGS,
                   paymentLinks: DEFAULT_COFFEE_SETTINGS.paymentLinks.map((item) => ({ ...item })),
                   wallets: DEFAULT_COFFEE_SETTINGS.wallets.map((item) => ({ ...item })),
-                })
-              }
+                });
+              }}
               data-testid="coffee-reset-defaults-btn"
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:border-[var(--flame)] hover:text-[var(--ink)]"
             >
@@ -270,32 +310,62 @@ export function AdminCoffeePanel({
 
           <div>
             <label htmlFor="coffee-footer-label-fa" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
-              {isEn ? 'Footer Button Text (FA)' : 'متن دکمه قهوه در فوتر (فارسی)'}
+              {isEn
+                ? 'Footer Button Text (FA — empty = icon only)'
+                : 'متن دکمه قهوه در فوتر (فارسی — خالی = فقط آیکون)'}
             </label>
-            <input
-              id="coffee-footer-label-fa"
-              type="text"
-              dir="rtl"
-              value={draft.footerLabelFa ?? ''}
-              onChange={(e) => setDraft((prev) => ({ ...prev, footerLabelFa: e.target.value }))}
-              placeholder="یک قهوه مهمونم کن!"
-              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                id="coffee-footer-label-fa"
+                type="text"
+                dir="rtl"
+                value={draft.footerLabelFa ?? ''}
+                onChange={(e) => setDraft((prev) => ({ ...prev, footerLabelFa: e.target.value }))}
+                placeholder={isEn ? 'Empty = icon only' : 'خالی = دکمه مربعی فقط آیکون'}
+                className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] py-2 pe-3.5 ps-9 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+              />
+              {(draft.footerLabelFa ?? '').length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, footerLabelFa: '' }))}
+                  aria-label={isEn ? 'Clear Persian footer text' : 'پاک کردن متن فارسی فوتر'}
+                  data-testid="coffee-clear-footer-fa"
+                  className="absolute inset-y-0 start-1.5 my-auto inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--ink-faint)] hover:bg-[var(--ground)] hover:text-[var(--ink)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
             <label htmlFor="coffee-footer-label-en" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
-              {isEn ? 'Footer Button Text (EN optional)' : 'متن دکمه قهوه در فوتر (انگلیسی اختیاری)'}
+              {isEn
+                ? 'Footer Button Text (EN — empty = icon only)'
+                : 'متن دکمه قهوه در فوتر (انگلیسی — خالی = فقط آیکون)'}
             </label>
-            <input
-              id="coffee-footer-label-en"
-              type="text"
-              dir="ltr"
-              value={draft.footerLabelEn ?? ''}
-              onChange={(e) => setDraft((prev) => ({ ...prev, footerLabelEn: e.target.value }))}
-              placeholder="Buy me a coffee"
-              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                id="coffee-footer-label-en"
+                type="text"
+                dir="ltr"
+                value={draft.footerLabelEn ?? ''}
+                onChange={(e) => setDraft((prev) => ({ ...prev, footerLabelEn: e.target.value }))}
+                placeholder={isEn ? 'Empty = icon only' : 'Empty = icon only'}
+                className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] py-2 pe-9 ps-3.5 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+              />
+              {(draft.footerLabelEn ?? '').length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, footerLabelEn: '' }))}
+                  aria-label={isEn ? 'Clear English footer text' : 'پاک کردن متن انگلیسی فوتر'}
+                  data-testid="coffee-clear-footer-en"
+                  className="absolute inset-y-0 end-1.5 my-auto inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--ink-faint)] hover:bg-[var(--ground)] hover:text-[var(--ink)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
@@ -658,6 +728,16 @@ export function AdminCoffeePanel({
           </div>
         )}
       </section>
+
+      {validationError && (
+        <p
+          role="alert"
+          data-testid="coffee-validation-error"
+          className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-[var(--status-error-ink)]"
+        >
+          {validationError}
+        </p>
+      )}
 
       <div className="flex justify-end">
         <button

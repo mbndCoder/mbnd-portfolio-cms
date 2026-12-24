@@ -74,14 +74,20 @@ export function Footer({ settings, lang }: FooterProps) {
               aria-label={coffeeTooltip}
               title={coffeeTooltip}
               data-testid="footer-coffee-btn"
-              className={`inline-flex items-center gap-2 rounded-xl border bg-[var(--ground)] px-3.5 py-2 text-xs font-medium transition-colors hover:border-[var(--flame)] hover:text-[var(--ink)] ${
+              className={`inline-flex shrink-0 items-center justify-center rounded-xl border bg-[var(--ground)] transition-colors hover:border-[var(--flame)] hover:text-[var(--ink)] ${
+                coffeeFooterLabel ? 'gap-2 px-3.5 py-2 text-xs font-medium' : 'aspect-square h-9 w-9'
+              } ${
                 isCoffeeActive
                   ? 'border-[var(--flame)] text-[var(--flame)]'
                   : 'border-[var(--hair-strong)] text-[var(--ink-soft)]'
               }`}
             >
-              <CoffeeCupIcon className="h-3.5 w-3.5 shrink-0 text-[var(--flame)]" />
-              <span>{coffeeFooterLabel}</span>
+              <CoffeeCupIcon
+                className={`shrink-0 ${
+                  coffeeFooterLabel ? 'h-3.5 w-3.5 text-[var(--flame)]' : 'h-4 w-4'
+                }`}
+              />
+              {coffeeFooterLabel && <span>{coffeeFooterLabel}</span>}
             </Link>
           )}
         </div>

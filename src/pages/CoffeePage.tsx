@@ -9,6 +9,7 @@ import {
   getVisibleWallets,
   isIranianPaymentLink,
   parseCoffeeSettings,
+  sanitizeExternalPaymentUrl,
 } from '../lib/coffee.ts';
 import type { SiteLanguage, SiteSettings } from '../types/cms.ts';
 import { NotFoundPage } from './NotFoundPage.tsx';
@@ -167,7 +168,8 @@ export function CoffeePage({ settings, siteLang }: CoffeePageProps) {
 
             <div className="space-y-3.5">
               {paymentLinks.map((link) => {
-                const safeHref = link.url.trim();
+                const safeHref = sanitizeExternalPaymentUrl(link.url);
+                if (!safeHref) return null;
                 const isIranian = isIranianPaymentLink(safeHref);
                 const headingEn = link.titleEn.trim() || link.titleFa.trim();
                 const badgeEn = link.badgeEn.trim() || link.badgeFa.trim();
@@ -452,6 +454,22 @@ export function CoffeePage({ settings, siteLang }: CoffeePageProps) {
                 );
               })}
             </div>
+          </section>
+        )}
+
+        {/* Empty state when all payment links and wallets are hidden */}
+        {paymentLinks.length === 0 && wallets.length === 0 && (
+          <section className="ember-glass rounded-3xl px-6 py-10 text-center">
+            <p className="text-sm font-medium text-[var(--ink-soft)]">
+              No support options are currently enabled.
+            </p>
+            <p
+              dir="rtl"
+              lang="fa"
+              className="mt-1.5 font-[Vazirmatn] text-xs text-[var(--ink-faint)]"
+            >
+              در حال حاضر روش حمایتی فعالی ثبت نشده است.
+            </p>
           </section>
         )}
 

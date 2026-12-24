@@ -9,8 +9,8 @@ export const DEFAULT_COFFEE_SETTINGS: CoffeeSettings = {
   enabled: true,
   showHeaderButton: true,
   showFooterButton: true,
-  footerLabelFa: 'یک قهوه مهمونم کن!',
-  footerLabelEn: 'Buy me a coffee',
+  footerLabelFa: '',
+  footerLabelEn: '',
   tooltipFa: 'یک قهوه مهمونم کن!',
   tooltipEn: 'Buy me a coffee',
   titleFa: 'یک قهوه مهمونم کن!',
@@ -212,7 +212,7 @@ export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | nul
         ? obj.showFooterButton
         : DEFAULT_COFFEE_SETTINGS.showFooterButton,
     footerLabelFa:
-      typeof obj.footerLabelFa === 'string' && obj.footerLabelFa.trim()
+      typeof obj.footerLabelFa === 'string'
         ? obj.footerLabelFa.trim().slice(0, 80)
         : DEFAULT_COFFEE_SETTINGS.footerLabelFa,
     footerLabelEn:
@@ -220,7 +220,7 @@ export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | nul
         ? obj.footerLabelEn.trim().slice(0, 80)
         : DEFAULT_COFFEE_SETTINGS.footerLabelEn,
     tooltipFa:
-      typeof obj.tooltipFa === 'string' && obj.tooltipFa.trim()
+      typeof obj.tooltipFa === 'string'
         ? obj.tooltipFa.trim().slice(0, 120)
         : DEFAULT_COFFEE_SETTINGS.tooltipFa,
     tooltipEn:
@@ -228,7 +228,7 @@ export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | nul
         ? obj.tooltipEn.trim().slice(0, 120)
         : DEFAULT_COFFEE_SETTINGS.tooltipEn,
     titleFa:
-      typeof obj.titleFa === 'string' && obj.titleFa.trim()
+      typeof obj.titleFa === 'string'
         ? obj.titleFa.trim().slice(0, 180)
         : DEFAULT_COFFEE_SETTINGS.titleFa,
     titleEn:
@@ -304,14 +304,11 @@ export function sanitizeCoffeeSettingsForSave(coffee: CoffeeSettings): CoffeeSet
     enabled: Boolean(coffee.enabled),
     showHeaderButton: Boolean(coffee.showHeaderButton),
     showFooterButton: coffee.showFooterButton !== false,
-    footerLabelFa:
-      (coffee.footerLabelFa ?? '').trim().slice(0, 80) ||
-      DEFAULT_COFFEE_SETTINGS.footerLabelFa ||
-      DEFAULT_COFFEE_SETTINGS.tooltipFa,
+    footerLabelFa: (coffee.footerLabelFa ?? '').trim().slice(0, 80),
     footerLabelEn: (coffee.footerLabelEn ?? '').trim().slice(0, 80),
-    tooltipFa: coffee.tooltipFa.trim().slice(0, 120) || DEFAULT_COFFEE_SETTINGS.tooltipFa,
+    tooltipFa: coffee.tooltipFa.trim().slice(0, 120),
     tooltipEn: coffee.tooltipEn.trim().slice(0, 120),
-    titleFa: coffee.titleFa.trim().slice(0, 180) || DEFAULT_COFFEE_SETTINGS.titleFa,
+    titleFa: coffee.titleFa.trim().slice(0, 180),
     titleEn: coffee.titleEn.trim().slice(0, 180),
     descriptionFa: coffee.descriptionFa.trim().slice(0, 800),
     descriptionEn: coffee.descriptionEn.trim().slice(0, 800),
@@ -348,16 +345,19 @@ export function getCoffeeTooltip(coffee: CoffeeSettings, lang: SiteLanguage): st
   if (lang === 'en') {
     return coffee.tooltipEn.trim() || coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipEn;
   }
-  return coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipFa;
+  return coffee.tooltipFa.trim() || coffee.tooltipEn.trim() || DEFAULT_COFFEE_SETTINGS.tooltipFa;
 }
 
+/**
+ * Returns the explicit footer button label for the active site language.
+ * Intentionally returns an empty string when unset so the footer renders
+ * a clean square icon-only coffee button matching the header.
+ */
 export function getCoffeeFooterLabel(coffee: CoffeeSettings, lang: SiteLanguage): string {
-  const fa = (coffee.footerLabelFa ?? '').trim() || coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipFa;
-  const en = (coffee.footerLabelEn ?? '').trim() || coffee.tooltipEn.trim();
   if (lang === 'en') {
-    return en || fa || DEFAULT_COFFEE_SETTINGS.tooltipEn;
+    return (coffee.footerLabelEn ?? '').trim();
   }
-  return fa;
+  return (coffee.footerLabelFa ?? '').trim();
 }
 
 export function getVisiblePaymentLinks(coffee: CoffeeSettings): CoffeePaymentLink[] {

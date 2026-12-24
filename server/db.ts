@@ -951,6 +951,46 @@ async function runDatabaseInit(): Promise<void> {
     });
     await client.batch(migrationStatements, 'write');
   }
+
+  // One-time upgrade (v4): clear previously auto-seeded default footer button text
+  // so the footer coffee button renders cleanly as an icon-only square button
+  // by default (matching the header), without overwriting any custom text.
+  const footerIconRows = await db
+    .select()
+    .from(settings)
+    .where(inArray(settings.key, ['_coffee_footer_icon_only_v4', 'coffeeJson']));
+  const footerIconMigrated = footerIconRows.some((r) => r.key === '_coffee_footer_icon_only_v4');
+  if (!footerIconMigrated) {
+    const existingRow = footerIconRows.find((r) => r.key === 'coffeeJson');
+    const statements: Array<{ sql: string; args: string[] }> = [];
+    if (existingRow?.value) {
+      try {
+        const parsed = parseCoffeeSettings(existingRow.value);
+        let changed = false;
+        if (parsed.footerLabelFa === 'یک قهوه مهمونم کن!') {
+          parsed.footerLabelFa = '';
+          changed = true;
+        }
+        if (parsed.footerLabelEn === 'Buy me a coffee') {
+          parsed.footerLabelEn = '';
+          changed = true;
+        }
+        if (changed) {
+          statements.push({
+            sql: 'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+            args: ['coffeeJson', JSON.stringify(parsed), now],
+          });
+        }
+      } catch {
+        // Ignore malformed legacy JSON; parseCoffeeSettings already falls back safely.
+      }
+    }
+    statements.push({
+      sql: 'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      args: ['_coffee_footer_icon_only_v4', '1', now],
+    });
+    await client.batch(statements, 'write');
+  }
 }
 
 export function ensureDbInitialized(): Promise<void> {

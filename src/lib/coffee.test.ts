@@ -289,33 +289,59 @@ test('mergeMissingCoffeeDefaults seeds missing wallets while preserving existing
   assert.deepEqual(fromBroken.settings, DEFAULT_COFFEE_SETTINGS);
 });
 
-test('showFooterButton defaults to true, persists false, and getCoffeeFooterLabel falls back cleanly', () => {
-  // Legacy coffeeJson missing footer fields defaults cleanly
+test('showFooterButton defaults to true, icon-only empty labels persist cleanly, and cleared fields do not snap back', () => {
+  // Legacy coffeeJson missing footer fields defaults to icon-only (empty strings)
   const legacy = parseCoffeeSettings({ enabled: true, showHeaderButton: true, tooltipFa: 'حمایت' });
   assert.equal(legacy.showFooterButton, true);
-  assert.equal(getCoffeeFooterLabel(legacy, 'fa'), 'یک قهوه مهمونم کن!');
-  assert.equal(getCoffeeFooterLabel(legacy, 'en'), 'Buy me a coffee');
+  assert.equal(getCoffeeFooterLabel(legacy, 'fa'), '');
+  assert.equal(getCoffeeFooterLabel(legacy, 'en'), '');
 
-  // Explicit false persists through parse + sanitize
-  const hidden = sanitizeCoffeeSettingsForSave({
+  // Explicit false & custom labels persist cleanly through parse + sanitize
+  const custom = sanitizeCoffeeSettingsForSave({
     ...DEFAULT_COFFEE_SETTINGS,
     showFooterButton: false,
     footerLabelFa: 'دونیت قهوه',
     footerLabelEn: 'Support Me',
   });
-  assert.equal(hidden.showFooterButton, false);
-  assert.equal(getCoffeeFooterLabel(hidden, 'fa'), 'دونیت قهوه');
-  assert.equal(getCoffeeFooterLabel(hidden, 'en'), 'Support Me');
+  assert.equal(custom.showFooterButton, false);
+  assert.equal(getCoffeeFooterLabel(custom, 'fa'), 'دونیت قهوه');
+  assert.equal(getCoffeeFooterLabel(custom, 'en'), 'Support Me');
 
-  const reparsed = parseCoffeeSettings(JSON.stringify(hidden));
+  const reparsed = parseCoffeeSettings(JSON.stringify(custom));
   assert.equal(reparsed.showFooterButton, false);
   assert.equal(getCoffeeFooterLabel(reparsed, 'fa'), 'دونیت قهوه');
 
-  // Empty EN footer label falls back to tooltip/FA cleanly
+  // Clearing footer labels, titleFa, or tooltipFa must stay empty (never snap back)
+  const cleared = sanitizeCoffeeSettingsForSave({
+    ...custom,
+    showFooterButton: true,
+    footerLabelFa: '',
+    footerLabelEn: '',
+    titleFa: '',
+    tooltipFa: '',
+  });
+  assert.equal(cleared.footerLabelFa, '');
+  assert.equal(cleared.footerLabelEn, '');
+  assert.equal(cleared.titleFa, '');
+  assert.equal(cleared.tooltipFa, '');
+
+  const reparsedCleared = parseCoffeeSettings(JSON.stringify(cleared));
+  assert.equal(reparsedCleared.footerLabelFa, '');
+  assert.equal(reparsedCleared.footerLabelEn, '');
+  assert.equal(reparsedCleared.titleFa, '');
+  assert.equal(reparsedCleared.tooltipFa, '');
+  assert.equal(getCoffeeFooterLabel(reparsedCleared, 'fa'), '');
+  assert.equal(getCoffeeFooterLabel(reparsedCleared, 'en'), '');
+  // Accessible tooltip still provides safe screen-reader fallback
+  assert.ok(getCoffeeTooltip(reparsedCleared, 'fa').length > 0);
+  assert.ok(getCoffeeTooltip(reparsedCleared, 'en').length > 0);
+
+  // Per-language independence: FA text does not force text onto EN icon-only mode
   const faOnly = parseCoffeeSettings({
     footerLabelFa: 'یه قهوه بزن!',
     footerLabelEn: '',
-    tooltipEn: '',
+    tooltipEn: 'Buy me a coffee',
   });
-  assert.equal(getCoffeeFooterLabel(faOnly, 'en'), 'یه قهوه بزن!');
+  assert.equal(getCoffeeFooterLabel(faOnly, 'fa'), 'یه قهوه بزن!');
+  assert.equal(getCoffeeFooterLabel(faOnly, 'en'), '');
 });
