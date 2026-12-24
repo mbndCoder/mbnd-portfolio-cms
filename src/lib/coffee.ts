@@ -1,0 +1,233 @@
+import type {
+  CoffeePaymentLink,
+  CoffeeSettings,
+  CoffeeWallet,
+  SiteLanguage,
+} from '../types/cms.ts';
+
+export const DEFAULT_COFFEE_SETTINGS: CoffeeSettings = {
+  enabled: true,
+  showHeaderButton: true,
+  tooltipFa: 'یک قهوه مهمونم کن!',
+  tooltipEn: 'Buy me a coffee',
+  titleFa: 'یک قهوه مهمونم کن!',
+  titleEn: 'Buy Me a Coffee',
+  descriptionFa:
+    'اگر نوشته‌ها، آموزش‌ها یا پروژه‌های اینجا برات مفید بوده، می‌تونی از ادامه این مسیر حمایت کنی.',
+  descriptionEn:
+    'If you found my writing, guides, or projects helpful, you can support future work here.',
+  paymentLinks: [],
+  wallets: [],
+};
+
+export const DEFAULT_COFFEE_SETTINGS_JSON = JSON.stringify(DEFAULT_COFFEE_SETTINGS);
+
+function asString(val: unknown, fallback = '', maxLen = 1000): string {
+  if (typeof val !== 'string') return fallback;
+  return val.slice(0, maxLen);
+}
+
+/**
+ * Only allows http:// and https:// URLs for external payment links.
+ * Normalizes bare domains (without protocol) safely only if they look like domains.
+ */
+export function sanitizeExternalPaymentUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return '';
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed.slice(0, 1500);
+  }
+  if (/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`.slice(0, 1500);
+  }
+  return '';
+}
+
+function makeFallbackId(prefix: string, index: number): string {
+  return `${prefix}-${index + 1}`;
+}
+
+export function normalizeCoffeePaymentLink(
+  raw: unknown,
+  index: number,
+): CoffeePaymentLink | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const url = sanitizeExternalPaymentUrl(obj.url);
+  const titleFa = asString(obj.titleFa, '', 160).trim();
+  const titleEn = asString(obj.titleEn, '', 160).trim();
+  return {
+    id: asString(obj.id, makeFallbackId('pay', index), 80).trim() || makeFallbackId('pay', index),
+    titleFa,
+    titleEn,
+    badgeFa: asString(obj.badgeFa, '', 80).trim(),
+    badgeEn: asString(obj.badgeEn, '', 80).trim(),
+    url,
+    enabled: obj.enabled !== false,
+  };
+}
+
+export function normalizeCoffeeWallet(raw: unknown, index: number): CoffeeWallet | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  return {
+    id: asString(obj.id, makeFallbackId('wal', index), 80).trim() || makeFallbackId('wal', index),
+    label: asString(obj.label, '', 120).trim(),
+    network: asString(obj.network, '', 160).trim(),
+    address: asString(obj.address, '', 300).trim(),
+    noteFa: asString(obj.noteFa, '', 400).trim(),
+    noteEn: asString(obj.noteEn, '', 400).trim(),
+    enabled: obj.enabled !== false,
+  };
+}
+
+/**
+ * Safely merges raw coffee settings JSON (or an already-parsed object)
+ * over DEFAULT_COFFEE_SETTINGS so legacy production data without coffeeJson
+ * never throws or loses existing settings.
+ */
+export function parseCoffeeSettings(raw?: string | Partial<CoffeeSettings> | null): CoffeeSettings {
+  if (!raw) {
+    return {
+      ...DEFAULT_COFFEE_SETTINGS,
+      paymentLinks: [],
+      wallets: [],
+    };
+  }
+
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return {
+        ...DEFAULT_COFFEE_SETTINGS,
+        paymentLinks: [],
+        wallets: [],
+      };
+    }
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return {
+        ...DEFAULT_COFFEE_SETTINGS,
+        paymentLinks: [],
+        wallets: [],
+      };
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {
+      ...DEFAULT_COFFEE_SETTINGS,
+      paymentLinks: [],
+      wallets: [],
+    };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+
+  const paymentLinks = Array.isArray(obj.paymentLinks)
+    ? obj.paymentLinks
+        .slice(0, 50)
+        .map((item, idx) => normalizeCoffeePaymentLink(item, idx))
+        .filter((item): item is CoffeePaymentLink => item !== null)
+    : [];
+
+  const wallets = Array.isArray(obj.wallets)
+    ? obj.wallets
+        .slice(0, 50)
+        .map((item, idx) => normalizeCoffeeWallet(item, idx))
+        .filter((item): item is CoffeeWallet => item !== null)
+    : [];
+
+  return {
+    enabled: typeof obj.enabled === 'boolean' ? obj.enabled : DEFAULT_COFFEE_SETTINGS.enabled,
+    showHeaderButton:
+      typeof obj.showHeaderButton === 'boolean'
+        ? obj.showHeaderButton
+        : DEFAULT_COFFEE_SETTINGS.showHeaderButton,
+    tooltipFa:
+      typeof obj.tooltipFa === 'string' && obj.tooltipFa.trim()
+        ? obj.tooltipFa.trim().slice(0, 120)
+        : DEFAULT_COFFEE_SETTINGS.tooltipFa,
+    tooltipEn:
+      typeof obj.tooltipEn === 'string'
+        ? obj.tooltipEn.trim().slice(0, 120)
+        : DEFAULT_COFFEE_SETTINGS.tooltipEn,
+    titleFa:
+      typeof obj.titleFa === 'string' && obj.titleFa.trim()
+        ? obj.titleFa.trim().slice(0, 180)
+        : DEFAULT_COFFEE_SETTINGS.titleFa,
+    titleEn:
+      typeof obj.titleEn === 'string'
+        ? obj.titleEn.trim().slice(0, 180)
+        : DEFAULT_COFFEE_SETTINGS.titleEn,
+    descriptionFa:
+      typeof obj.descriptionFa === 'string'
+        ? obj.descriptionFa.trim().slice(0, 800)
+        : DEFAULT_COFFEE_SETTINGS.descriptionFa,
+    descriptionEn:
+      typeof obj.descriptionEn === 'string'
+        ? obj.descriptionEn.trim().slice(0, 800)
+        : DEFAULT_COFFEE_SETTINGS.descriptionEn,
+    paymentLinks,
+    wallets,
+  };
+}
+
+export function sanitizeCoffeeSettingsForSave(coffee: CoffeeSettings): CoffeeSettings {
+  return {
+    enabled: Boolean(coffee.enabled),
+    showHeaderButton: Boolean(coffee.showHeaderButton),
+    tooltipFa: coffee.tooltipFa.trim().slice(0, 120) || DEFAULT_COFFEE_SETTINGS.tooltipFa,
+    tooltipEn: coffee.tooltipEn.trim().slice(0, 120),
+    titleFa: coffee.titleFa.trim().slice(0, 180) || DEFAULT_COFFEE_SETTINGS.titleFa,
+    titleEn: coffee.titleEn.trim().slice(0, 180),
+    descriptionFa: coffee.descriptionFa.trim().slice(0, 800),
+    descriptionEn: coffee.descriptionEn.trim().slice(0, 800),
+    paymentLinks: coffee.paymentLinks
+      .slice(0, 50)
+      .map((item, idx) => normalizeCoffeePaymentLink(item, idx))
+      .filter((item): item is CoffeePaymentLink => item !== null && Boolean(item.url) && Boolean(item.titleFa || item.titleEn)),
+    wallets: coffee.wallets
+      .slice(0, 50)
+      .map((item, idx) => normalizeCoffeeWallet(item, idx))
+      .filter((item): item is CoffeeWallet => item !== null && Boolean(item.address) && Boolean(item.label)),
+  };
+}
+
+export function pickCoffeeText(
+  lang: SiteLanguage,
+  fa?: string,
+  en?: string,
+  defaultFa = '',
+  defaultEn = '',
+): string {
+  const cleanFa = (fa || '').trim() || defaultFa;
+  const cleanEn = (en || '').trim();
+  if (lang === 'en') {
+    return cleanEn || cleanFa || defaultEn;
+  }
+  return cleanFa || cleanEn || defaultFa;
+}
+
+export function getCoffeeTooltip(coffee: CoffeeSettings, lang: SiteLanguage): string {
+  if (lang === 'en') {
+    return coffee.tooltipEn.trim() || coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipEn;
+  }
+  return coffee.tooltipFa.trim() || DEFAULT_COFFEE_SETTINGS.tooltipFa;
+}
+
+export function getVisiblePaymentLinks(coffee: CoffeeSettings): CoffeePaymentLink[] {
+  return coffee.paymentLinks.filter(
+    (link) => link.enabled && Boolean(sanitizeExternalPaymentUrl(link.url)) && Boolean(link.titleFa.trim() || link.titleEn.trim()),
+  );
+}
+
+export function getVisibleWallets(coffee: CoffeeSettings): CoffeeWallet[] {
+  return coffee.wallets.filter(
+    (wallet) => wallet.enabled && Boolean(wallet.address.trim()) && Boolean(wallet.label.trim()),
+  );
+}

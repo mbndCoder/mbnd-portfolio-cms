@@ -1,9 +1,11 @@
 import { Globe, Menu, Monitor, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { getCoffeeTooltip, parseCoffeeSettings } from '../lib/coffee.ts';
 import { getUiDict, parseNavItems } from '../lib/i18n.ts';
 import type { SiteLanguage, SiteSettings, ThemeMode } from '../types/cms.ts';
 import { BrandLogo } from './BrandMark.tsx';
+import { CoffeeCupIcon } from './CoffeeIcon.tsx';
 
 interface NavbarProps {
   settings: SiteSettings;
@@ -32,6 +34,10 @@ export function Navbar({
   // Both toggles are OFF by default; admin can opt-in from Appearance settings
   const allowThemeToggle = settings.allowThemeToggle === 'true';
   const allowLanguageToggle = settings.allowLanguageToggle === 'true';
+
+  const coffee = useMemo(() => parseCoffeeSettings(settings.coffeeJson), [settings.coffeeJson]);
+  const showCoffeeButton = coffee.enabled && coffee.showHeaderButton;
+  const coffeeTooltip = getCoffeeTooltip(coffee, lang);
 
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
@@ -126,6 +132,22 @@ export function Navbar({
                 <ThemeIcon className="h-3.5 w-3.5 text-[var(--flame)]" />
                 <span className="hidden sm:inline">{themeLabel}</span>
               </button>
+            )}
+
+            {showCoffeeButton && (
+              <Link
+                to="/coffee"
+                aria-label={coffeeTooltip}
+                title={coffeeTooltip}
+                data-testid="header-coffee-btn"
+                className={`inline-flex aspect-square h-9 w-9 shrink-0 items-center justify-center rounded-xl border bg-[var(--ground)] transition-colors hover:border-[var(--flame)] hover:text-[var(--ink)] ${
+                  isActive('/coffee')
+                    ? 'border-[var(--flame)] text-[var(--flame)]'
+                    : 'border-[var(--hair-strong)] text-[var(--ink-soft)]'
+                }`}
+              >
+                <CoffeeCupIcon className="h-4 w-4" />
+              </Link>
             )}
 
             <button

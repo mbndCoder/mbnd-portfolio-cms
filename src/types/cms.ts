@@ -253,6 +253,42 @@ export interface SiteSettings {
   vcardAvatar: string;
   vcardExtraFieldsJson: string;
   socialLinksJson: string;
+
+  // Coffee / Support page & header icon (optional for backward compatibility)
+  coffeeJson?: string;
+}
+
+export interface CoffeePaymentLink {
+  id: string;
+  titleFa: string;
+  titleEn: string;
+  badgeFa: string;
+  badgeEn: string;
+  url: string;
+  enabled: boolean;
+}
+
+export interface CoffeeWallet {
+  id: string;
+  label: string;
+  network: string;
+  address: string;
+  noteFa: string;
+  noteEn: string;
+  enabled: boolean;
+}
+
+export interface CoffeeSettings {
+  enabled: boolean;
+  showHeaderButton: boolean;
+  tooltipFa: string;
+  tooltipEn: string;
+  titleFa: string;
+  titleEn: string;
+  descriptionFa: string;
+  descriptionEn: string;
+  paymentLinks: CoffeePaymentLink[];
+  wallets: CoffeeWallet[];
 }
 
 export interface CategoryItem {

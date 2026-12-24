@@ -63,6 +63,7 @@ import { BackupValidationError } from './backup.ts';
 import { inferLogSourceFromPath } from './logs.ts';
 import { getEnvVar, type RuntimeEnv } from './env.ts';
 import { normalizeBlocks } from '../src/lib/blocks.ts';
+import { parseCoffeeSettings, pickCoffeeText } from '../src/lib/coffee.ts';
 import { normalizeDigitsToAscii } from '../src/lib/slug.ts';
 import type { SiteLanguage, SiteSettings } from '../src/types/cms.ts';
 
@@ -2015,6 +2016,38 @@ app.get('*', async (c) => {
           },
         ],
       };
+    } else if (reqPath === '/coffee') {
+      const coffee = parseCoffeeSettings(siteSettings.coffeeJson);
+      if (!coffee.enabled) {
+        httpStatus = 404;
+        pageTitle = `صفحه پیدا نشد | ${seo.brandName}`;
+      } else {
+        const reqLangParam = c.req.query('lang');
+        const effectiveLang = reqLangParam === 'en' ? 'en' : reqLangParam === 'fa' ? 'fa' : siteSettings.defaultLanguage === 'en' ? 'en' : 'fa';
+        const coffeeTitle = pickCoffeeText(effectiveLang, coffee.titleFa, coffee.titleEn);
+        const coffeeDesc = pickCoffeeText(effectiveLang, coffee.descriptionFa, coffee.descriptionEn);
+        pageTitle = `${coffeeTitle} | ${seo.brandName}`;
+        pageDescription = coffeeDesc || siteSettings.siteDescription;
+        jsonLd = {
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'WebPage',
+              name: pageTitle,
+              description: pageDescription,
+              url: canonicalUrl,
+              inLanguage: ['fa-IR', 'en-US'],
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: effectiveLang === 'en' ? 'Home' : 'خانه', item: `${origin}/` },
+                { '@type': 'ListItem', position: 2, name: coffeeTitle, item: canonicalUrl },
+              ],
+            },
+          ],
+        };
+      }
     } else {
       httpStatus = 404;
       pageTitle = `صفحه پیدا نشد | ${seo.brandName}`;

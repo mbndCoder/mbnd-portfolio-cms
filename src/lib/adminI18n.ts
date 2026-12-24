@@ -25,6 +25,7 @@ export interface AdminUiDict {
   tabMedia: string;
   tabAppearance: string;
   tabSettings: string;
+  tabCoffee: string;
   tabAi: string;
   tabBackup: string;
   tabLogs: string;
@@ -76,6 +77,7 @@ const ADMIN_FA: AdminUiDict = {
   tabMedia: 'رسانه‌ها',
   tabAppearance: 'ظاهر، تم و زبان',
   tabSettings: 'تنظیمات و متون',
+  tabCoffee: 'حمایت (قهوه)',
   tabAi: 'هوش مصنوعی',
   tabBackup: 'بک‌آپ',
   tabLogs: 'لاگ‌ها',
@@ -127,6 +129,7 @@ const ADMIN_EN: AdminUiDict = {
   tabMedia: 'Media',
   tabAppearance: 'Appearance & Bilingual',
   tabSettings: 'Site Copy & Links',
+  tabCoffee: 'Coffee / Support',
   tabAi: 'AI Assistant',
   tabBackup: 'Backup',
   tabLogs: 'Logs',

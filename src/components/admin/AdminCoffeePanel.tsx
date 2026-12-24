@@ -1,0 +1,599 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ExternalLink,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { CoffeeCupIcon } from '../CoffeeIcon.tsx';
+import {
+  parseCoffeeSettings,
+  sanitizeCoffeeSettingsForSave,
+} from '../../lib/coffee.ts';
+import type {
+  CoffeePaymentLink,
+  CoffeeSettings,
+  CoffeeWallet,
+  SiteLanguage,
+  SiteSettings,
+} from '../../types/cms.ts';
+
+interface AdminCoffeePanelProps {
+  settings: SiteSettings;
+  adminLang: SiteLanguage;
+  saving: boolean;
+  onSaveCoffee: (coffeeJson: string) => Promise<void>;
+}
+
+function makeItemId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function moveItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
+  const target = index + direction;
+  if (target < 0 || target >= list.length) return list;
+  const copy = [...list];
+  const [item] = copy.splice(index, 1);
+  copy.splice(target, 0, item);
+  return copy;
+}
+
+export function AdminCoffeePanel({
+  settings,
+  adminLang,
+  saving,
+  onSaveCoffee,
+}: AdminCoffeePanelProps) {
+  const isEn = adminLang === 'en';
+  const [draft, setDraft] = useState<CoffeeSettings>(() =>
+    parseCoffeeSettings(settings.coffeeJson),
+  );
+
+  useEffect(() => {
+    setDraft(parseCoffeeSettings(settings.coffeeJson));
+  }, [settings.coffeeJson]);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const cleaned = sanitizeCoffeeSettingsForSave(draft);
+    setDraft(cleaned);
+    await onSaveCoffee(JSON.stringify(cleaned));
+  };
+
+  // Payment Links CRUD + Up/Down Reorder
+  const addPaymentLink = () => {
+    const newItem: CoffeePaymentLink = {
+      id: makeItemId('pay'),
+      titleFa: '',
+      titleEn: '',
+      badgeFa: '',
+      badgeEn: '',
+      url: '',
+      enabled: true,
+    };
+    setDraft((prev) => ({ ...prev, paymentLinks: [...prev.paymentLinks, newItem] }));
+  };
+
+  const updatePaymentLink = (index: number, patch: Partial<CoffeePaymentLink>) => {
+    setDraft((prev) => ({
+      ...prev,
+      paymentLinks: prev.paymentLinks.map((item, idx) =>
+        idx === index ? { ...item, ...patch } : item,
+      ),
+    }));
+  };
+
+  const movePaymentLink = (index: number, direction: -1 | 1) => {
+    setDraft((prev) => ({
+      ...prev,
+      paymentLinks: moveItem(prev.paymentLinks, index, direction),
+    }));
+  };
+
+  const removePaymentLink = (index: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      paymentLinks: prev.paymentLinks.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  // Crypto Wallets CRUD + Up/Down Reorder
+  const addWallet = () => {
+    const newItem: CoffeeWallet = {
+      id: makeItemId('wal'),
+      label: '',
+      network: '',
+      address: '',
+      noteFa: '',
+      noteEn: '',
+      enabled: true,
+    };
+    setDraft((prev) => ({ ...prev, wallets: [...prev.wallets, newItem] }));
+  };
+
+  const updateWallet = (index: number, patch: Partial<CoffeeWallet>) => {
+    setDraft((prev) => ({
+      ...prev,
+      wallets: prev.wallets.map((item, idx) =>
+        idx === index ? { ...item, ...patch } : item,
+      ),
+    }));
+  };
+
+  const moveWallet = (index: number, direction: -1 | 1) => {
+    setDraft((prev) => ({
+      ...prev,
+      wallets: moveItem(prev.wallets, index, direction),
+    }));
+  };
+
+  const removeWallet = (index: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      wallets: prev.wallets.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      {/* Header & Quick Preview Links */}
+      <section className="rounded-3xl border border-[var(--hair)] bg-[var(--ground)] p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--flame-border)] bg-[var(--flame-tint)] text-[var(--flame)]">
+              <CoffeeCupIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[var(--ink)]">
+                {isEn ? 'Coffee / Support Settings' : 'تنظیمات حمایت / یک قهوه مهمونم کن'}
+              </h2>
+              <p className="mt-1 text-xs leading-6 text-[var(--ink-muted)]">
+                {isEn
+                  ? 'Manage the minimal header icon, /coffee page copy, direct payment links, and crypto wallet addresses with automatic client-side QR codes.'
+                  : 'مدیریت دکمه آیکونی هدر، متن‌های صفحه /coffee، لینک‌های پرداخت مستقیم و آدرس کیف‌پول‌ها با تولید خودکار کد QR.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/coffee"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:border-[var(--flame)] hover:text-[var(--ink)]"
+            >
+              <span>/coffee</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="/coffee?lang=en"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:border-[var(--flame)] hover:text-[var(--ink)]"
+            >
+              <span dir="ltr">/coffee?lang=en</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+
+        {/* General Toggles */}
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] px-4 py-3">
+            <span className="text-xs font-medium text-[var(--ink)]">
+              {isEn ? 'Enable /coffee page' : 'فعال بودن صفحه /coffee'}
+            </span>
+            <input
+              type="checkbox"
+              checked={draft.enabled}
+              onChange={(e) => setDraft((prev) => ({ ...prev, enabled: e.target.checked }))}
+              className="h-4 w-4 accent-[var(--flame)]"
+              data-testid="coffee-enabled-toggle"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] px-4 py-3">
+            <span className="text-xs font-medium text-[var(--ink)]">
+              {isEn ? 'Show square icon button in header' : 'نمایش آیکون در هدر بالای سایت'}
+            </span>
+            <input
+              type="checkbox"
+              checked={draft.showHeaderButton}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, showHeaderButton: e.target.checked }))
+              }
+              className="h-4 w-4 accent-[var(--flame)]"
+              data-testid="coffee-header-toggle"
+            />
+          </label>
+        </div>
+
+        {/* Tooltip & Page Copy */}
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="coffee-tooltip-fa" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Header Tooltip / Aria Label (FA)' : 'متن راهنما و aria-label دکمه هدر (فارسی)'}
+            </label>
+            <input
+              id="coffee-tooltip-fa"
+              type="text"
+              dir="rtl"
+              value={draft.tooltipFa}
+              onChange={(e) => setDraft((prev) => ({ ...prev, tooltipFa: e.target.value }))}
+              placeholder="یک قهوه مهمونم کن!"
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-tooltip-en" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Header Tooltip / Aria Label (EN optional)' : 'متن راهنما و aria-label دکمه هدر (انگلیسی اختیاری)'}
+            </label>
+            <input
+              id="coffee-tooltip-en"
+              type="text"
+              dir="ltr"
+              value={draft.tooltipEn}
+              onChange={(e) => setDraft((prev) => ({ ...prev, tooltipEn: e.target.value }))}
+              placeholder="Buy me a coffee"
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-title-fa" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Page Title (FA)' : 'عنوان صفحه (فارسی)'}
+            </label>
+            <input
+              id="coffee-title-fa"
+              type="text"
+              dir="rtl"
+              value={draft.titleFa}
+              onChange={(e) => setDraft((prev) => ({ ...prev, titleFa: e.target.value }))}
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-title-en" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Page Title (EN optional)' : 'عنوان صفحه (انگلیسی اختیاری)'}
+            </label>
+            <input
+              id="coffee-title-en"
+              type="text"
+              dir="ltr"
+              value={draft.titleEn}
+              onChange={(e) => setDraft((prev) => ({ ...prev, titleEn: e.target.value }))}
+              placeholder="Buy Me a Coffee"
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-desc-fa" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Page Description (FA)' : 'توضیح کوتاه صفحه (فارسی)'}
+            </label>
+            <textarea
+              id="coffee-desc-fa"
+              rows={3}
+              dir="rtl"
+              value={draft.descriptionFa}
+              onChange={(e) => setDraft((prev) => ({ ...prev, descriptionFa: e.target.value }))}
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="coffee-desc-en" className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              {isEn ? 'Page Description (EN optional)' : 'توضیح کوتاه صفحه (انگلیسی اختیاری)'}
+            </label>
+            <textarea
+              id="coffee-desc-en"
+              rows={3}
+              dir="ltr"
+              value={draft.descriptionEn}
+              onChange={(e) => setDraft((prev) => ({ ...prev, descriptionEn: e.target.value }))}
+              placeholder="If you found my writing or projects helpful..."
+              className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground-deep)] px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Direct Payment Links */}
+      <section className="rounded-3xl border border-[var(--hair)] bg-[var(--ground)] p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink)]">
+              {isEn
+                ? `Direct Payment Links (${draft.paymentLinks.length})`
+                : `لینک‌های پرداخت مستقیم (${draft.paymentLinks.length})`}
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--ink-faint)]">
+              {isEn
+                ? 'External gateways (e.g. Iranian payment pages or Ko-fi). Empty optional English fields fall back to Persian.'
+                : 'درگاه‌ها و لینک‌های پرداخت خارجی. در صورت خالی بودن فیلد انگلیسی، متن فارسی نمایش داده می‌شود.'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={addPaymentLink}
+            data-testid="coffee-add-link-btn"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--flame-border)] bg-[var(--flame-tint)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--flame)]" />
+            <span>{isEn ? 'Add Payment Link' : 'افزودن لینک پرداخت'}</span>
+          </button>
+        </div>
+
+        {draft.paymentLinks.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[var(--hair)] px-4 py-6 text-center text-xs text-[var(--ink-faint)]">
+            {isEn
+              ? 'No payment links added yet. This section stays hidden on /coffee.'
+              : 'هنوز لینک پرداختی اضافه نشده است؛ این بخش در صفحه /coffee مخفی می‌ماند.'}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {draft.paymentLinks.map((link, idx) => (
+              <div
+                key={link.id}
+                className="space-y-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                    <input
+                      type="checkbox"
+                      checked={link.enabled}
+                      onChange={(e) => updatePaymentLink(idx, { enabled: e.target.checked })}
+                      className="h-4 w-4 accent-[var(--flame)]"
+                    />
+                    <span>{link.enabled ? (isEn ? 'Active' : 'فعال') : isEn ? 'Hidden' : 'غیرفعال'}</span>
+                  </label>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => movePaymentLink(idx, -1)}
+                      aria-label={isEn ? 'Move link up' : 'انتقال لینک به بالا'}
+                      className="cursor-pointer rounded-lg border border-[var(--hair)] p-1.5 text-[var(--ink-muted)] hover:border-[var(--flame)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === draft.paymentLinks.length - 1}
+                      onClick={() => movePaymentLink(idx, 1)}
+                      aria-label={isEn ? 'Move link down' : 'انتقال لینک به پایین'}
+                      className="cursor-pointer rounded-lg border border-[var(--hair)] p-1.5 text-[var(--ink-muted)] hover:border-[var(--flame)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removePaymentLink(idx)}
+                      aria-label={isEn ? 'Delete payment link' : 'حذف لینک پرداخت'}
+                      className="cursor-pointer rounded-lg p-1.5 text-[var(--status-error-ink)] hover:bg-red-500/15"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={link.titleFa}
+                    onChange={(e) => updatePaymentLink(idx, { titleFa: e.target.value })}
+                    placeholder={isEn ? 'Title (FA)' : 'عنوان (فارسی مثلاً حمایت ریالی)'}
+                    aria-label="Payment link title FA"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={link.titleEn}
+                    onChange={(e) => updatePaymentLink(idx, { titleEn: e.target.value })}
+                    placeholder={isEn ? 'Title (EN optional)' : 'عنوان (انگلیسی اختیاری)'}
+                    aria-label="Payment link title EN"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={link.badgeFa}
+                    onChange={(e) => updatePaymentLink(idx, { badgeFa: e.target.value })}
+                    placeholder={isEn ? 'Short badge/note (FA optional)' : 'برچسب کوتاه (اختیاری مثلاً پرداخت ریالی)'}
+                    aria-label="Payment link badge FA"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={link.badgeEn}
+                    onChange={(e) => updatePaymentLink(idx, { badgeEn: e.target.value })}
+                    placeholder={isEn ? 'Short badge/note (EN optional)' : 'برچسب کوتاه (انگلیسی اختیاری)'}
+                    aria-label="Payment link badge EN"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                </div>
+
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={link.url}
+                  onChange={(e) => updatePaymentLink(idx, { url: e.target.value })}
+                  placeholder="https://..."
+                  aria-label="Payment link URL"
+                  className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 font-mono text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Crypto Wallets */}
+      <section className="rounded-3xl border border-[var(--hair)] bg-[var(--ground)] p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink)]">
+              {isEn
+                ? `Crypto Wallets (${draft.wallets.length})`
+                : `کیف پول‌های ارز دیجیتال (${draft.wallets.length})`}
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--ink-faint)]">
+              {isEn
+                ? 'Visitors can copy addresses in one click or open a client-side generated QR code.'
+                : 'مخاطبان می‌توانند آدرس را با یک کلیک کپی کنند یا کد QR آن را ببینند.'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={addWallet}
+            data-testid="coffee-add-wallet-btn"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--flame-border)] bg-[var(--flame-tint)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--flame)]" />
+            <span>{isEn ? 'Add Crypto Wallet' : 'افزودن کیف‌پول'}</span>
+          </button>
+        </div>
+
+        {draft.wallets.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[var(--hair)] px-4 py-6 text-center text-xs text-[var(--ink-faint)]">
+            {isEn
+              ? 'No crypto wallets added yet. This section stays hidden on /coffee.'
+              : 'هنوز کیف‌پولی اضافه نشده است؛ این بخش در صفحه /coffee مخفی می‌ماند.'}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {draft.wallets.map((wallet, idx) => (
+              <div
+                key={wallet.id}
+                className="space-y-3 rounded-2xl border border-[var(--hair)] bg-[var(--ground-deep)] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                    <input
+                      type="checkbox"
+                      checked={wallet.enabled}
+                      onChange={(e) => updateWallet(idx, { enabled: e.target.checked })}
+                      className="h-4 w-4 accent-[var(--flame)]"
+                    />
+                    <span>{wallet.enabled ? (isEn ? 'Active' : 'فعال') : isEn ? 'Hidden' : 'غیرفعال'}</span>
+                  </label>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveWallet(idx, -1)}
+                      aria-label={isEn ? 'Move wallet up' : 'انتقال کیف‌پول به بالا'}
+                      className="cursor-pointer rounded-lg border border-[var(--hair)] p-1.5 text-[var(--ink-muted)] hover:border-[var(--flame)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === draft.wallets.length - 1}
+                      onClick={() => moveWallet(idx, 1)}
+                      aria-label={isEn ? 'Move wallet down' : 'انتقال کیف‌پول به پایین'}
+                      className="cursor-pointer rounded-lg border border-[var(--hair)] p-1.5 text-[var(--ink-muted)] hover:border-[var(--flame)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeWallet(idx)}
+                      aria-label={isEn ? 'Delete wallet' : 'حذف کیف‌پول'}
+                      className="cursor-pointer rounded-lg p-1.5 text-[var(--status-error-ink)] hover:bg-red-500/15"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={wallet.label}
+                    onChange={(e) => updateWallet(idx, { label: e.target.value })}
+                    placeholder={isEn ? 'Coin / Label (e.g. TON / USDT)' : 'نام ارز (مثلاً TON / USDT)'}
+                    aria-label="Wallet label"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={wallet.network}
+                    onChange={(e) => updateWallet(idx, { network: e.target.value })}
+                    placeholder={isEn ? 'Network (e.g. Polygon / Base / BSC)' : 'شبکه (مثلاً Polygon / Base / BSC)'}
+                    aria-label="Wallet network"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 font-mono text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                </div>
+
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={wallet.address}
+                  onChange={(e) => updateWallet(idx, { address: e.target.value })}
+                  placeholder={isEn ? 'Wallet address' : 'آدرس کیف‌پول'}
+                  aria-label="Wallet address"
+                  className="w-full rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 font-mono text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                />
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={wallet.noteFa}
+                    onChange={(e) => updateWallet(idx, { noteFa: e.target.value })}
+                    placeholder={isEn ? 'Short note / warning (FA optional)' : 'یادداشت یا هشدار کوتاه (اختیاری)'}
+                    aria-label="Wallet note FA"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={wallet.noteEn}
+                    onChange={(e) => updateWallet(idx, { noteEn: e.target.value })}
+                    placeholder={isEn ? 'Short note / warning (EN optional)' : 'یادداشت یا هشدار کوتاه (انگلیسی اختیاری)'}
+                    aria-label="Wallet note EN"
+                    className="rounded-xl border border-[var(--hair-strong)] bg-[var(--ground)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--flame)] focus:outline-none"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          data-testid="coffee-save-btn"
+          className="ember-btn-flame inline-flex cursor-pointer items-center gap-2 rounded-2xl px-6 py-2.5 text-sm disabled:opacity-60"
+        >
+          <Save className="h-4 w-4" />
+          <span>
+            {saving
+              ? isEn
+                ? 'Saving...'
+                : 'در حال ذخیره...'
+              : isEn
+                ? 'Save Coffee Settings'
+                : 'ذخیره تنظیمات حمایت'}
+          </span>
+        </button>
+      </div>
+    </form>
+  );
+}

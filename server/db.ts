@@ -26,6 +26,11 @@ import {
 } from './backup.ts';
 import { normalizeLogLevel, normalizeLogSource, sanitizeLogText } from './logs.ts';
 import { parseBlocksJson } from '../src/lib/blocks.ts';
+import {
+  DEFAULT_COFFEE_SETTINGS_JSON,
+  parseCoffeeSettings,
+  sanitizeCoffeeSettingsForSave,
+} from '../src/lib/coffee.ts';
 import { estimateReadingMinutes, slugifyPersian } from '../src/lib/slug.ts';
 import type {
   AiConfigPublic,
@@ -463,6 +468,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   vcardAvatar: '/vcard-avatar.jpg',
   vcardExtraFieldsJson: '[]',
   socialLinksJson: JSON.stringify(DEFAULT_SOCIAL_LINKS),
+  coffeeJson: DEFAULT_COFFEE_SETTINGS_JSON,
 };
 
 const SEED_FLAG_KEY = '_content_seeded_v4';
@@ -950,9 +956,13 @@ export async function updateSettings(partial: Partial<SiteSettings>): Promise<Si
   const statements: Array<{ sql: string; args: Array<string> }> = [];
   for (const key of allowedKeys) {
     if (typeof partial[key] === 'string') {
+      const valueToSave =
+        key === 'coffeeJson'
+          ? JSON.stringify(sanitizeCoffeeSettingsForSave(parseCoffeeSettings(partial[key] as string)))
+          : (partial[key] as string);
       statements.push({
         sql: 'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-        args: [key, partial[key] as string, now],
+        args: [key, valueToSave, now],
       });
     }
   }

@@ -3,6 +3,7 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  Coffee,
   Copy,
   DatabaseBackup,
   Download,
@@ -35,6 +36,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AdminAiAssistant } from '../components/admin/AdminAiAssistant.tsx';
 import { AdminAppearancePanel } from '../components/admin/AdminAppearancePanel.tsx';
 import { AdminBackupPanel } from '../components/admin/AdminBackupPanel.tsx';
+import { AdminCoffeePanel } from '../components/admin/AdminCoffeePanel.tsx';
 import { AdminLogsPanel } from '../components/admin/AdminLogsPanel.tsx';
 import { PostBlockBuilder } from '../components/admin/PostBlockBuilder.tsx';
 import { BrandLogo, SocialIcon } from '../components/BrandMark.tsx';
@@ -66,6 +68,7 @@ type AdminTab =
   | 'projects'
   | 'socials'
   | 'appearance'
+  | 'coffee'
   | 'settings'
   | 'backup'
   | 'logs'
@@ -1420,6 +1423,32 @@ export function AdminPortal() {
     await persistCurrentSettings();
   };
 
+  const handleSaveCoffeeSettings = async (coffeeJson: string) => {
+    if (!settings) return;
+    setBusyAction(true);
+    try {
+      const res = await adminFetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coffeeJson }),
+      });
+      const data = await safeJson<{ settings?: SiteSettings }>(res);
+      if (!res.ok || !data.settings) {
+        flashError(
+          data.error ||
+            (isEn ? 'Failed to save Coffee settings.' : 'ذخیره تنظیمات حمایت ناموفق بود.'),
+        );
+        return;
+      }
+      setSettings(data.settings);
+      flashNotice(isEn ? 'Coffee settings saved.' : 'تنظیمات حمایت ذخیره شد.');
+    } catch {
+      flashError(isEn ? 'Connection error.' : 'خطا در اتصال به سرور.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
   // ==================== AI PROVIDER CONFIG ====================
   const handleSaveAiConfig = async (event: FormEvent) => {
     event.preventDefault();
@@ -1768,6 +1797,7 @@ export function AdminPortal() {
     { id: 'projects', label: adminDict.tabProjects, icon: Layers, badge: projects.length },
     { id: 'socials', label: isEn ? 'Social Links' : 'پیام‌رسان‌ها', icon: Share2 },
     { id: 'appearance', label: adminDict.tabAppearance, icon: Palette },
+    { id: 'coffee', label: adminDict.tabCoffee, icon: Coffee },
     { id: 'settings', label: isEn ? 'Copy, AI & Security' : 'تنظیمات، امنیت و AI', icon: Settings },
     { id: 'backup', label: adminDict.tabBackup, icon: DatabaseBackup },
     { id: 'logs', label: adminDict.tabLogs, icon: ScrollText, badge: logErrorCount || undefined },
@@ -4416,6 +4446,16 @@ export function AdminPortal() {
               </div>
             )}
           </section>
+        )}
+
+        {/* ==================== TAB: COFFEE / SUPPORT ==================== */}
+        {tab === 'coffee' && settings && (
+          <AdminCoffeePanel
+            settings={settings}
+            adminLang={adminLang}
+            saving={busyAction}
+            onSaveCoffee={handleSaveCoffeeSettings}
+          />
         )}
 
         {/* ==================== TAB: BACKUP & RESTORE ==================== */}

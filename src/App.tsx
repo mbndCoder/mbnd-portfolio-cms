@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Footer } from './components/Footer.tsx';
 import { Navbar } from './components/Navbar.tsx';
+import { DEFAULT_COFFEE_SETTINGS_JSON, parseCoffeeSettings, pickCoffeeText } from './lib/coffee.ts';
 import {
   DEFAULT_NAV_ITEMS,
   getLocalizedSettingsText,
@@ -25,6 +26,9 @@ const ProjectsPage = lazy(() =>
 );
 const AboutPage = lazy(() =>
   import('./pages/AboutPage.tsx').then((m) => ({ default: m.AboutPage })),
+);
+const CoffeePage = lazy(() =>
+  import('./pages/CoffeePage.tsx').then((m) => ({ default: m.CoffeePage })),
 );
 const AdminPortal = lazy(() =>
   import('./pages/AdminPortal.tsx').then((m) => ({ default: m.AdminPortal })),
@@ -138,6 +142,7 @@ const FALLBACK_SITE_DATA: PublicSiteData = {
     vcardAvatar: '/vcard-avatar.jpg',
     vcardExtraFieldsJson: '[]',
     socialLinksJson: '[]',
+    coffeeJson: DEFAULT_COFFEE_SETTINGS_JSON,
   },
   categories: [
     {
@@ -259,6 +264,12 @@ function RouteSeoSync({ data, lang }: { data: PublicSiteData; lang: SiteLanguage
     } else if (pathname === '/about') {
       title = `${loc.aboutTitle} | ${brand}`;
       desc = loc.aboutBio || desc;
+    } else if (pathname === '/coffee') {
+      const coffee = parseCoffeeSettings(s.coffeeJson);
+      if (coffee.enabled) {
+        title = `${pickCoffeeText(lang, coffee.titleFa, coffee.titleEn)} | ${brand}`;
+        desc = pickCoffeeText(lang, coffee.descriptionFa, coffee.descriptionEn) || desc;
+      }
     }
 
     document.title = title;
@@ -482,6 +493,10 @@ export default function App() {
                 <Route
                   path="/about"
                   element={<AboutPage settings={siteData.settings} lang={lang} />}
+                />
+                <Route
+                  path="/coffee"
+                  element={<CoffeePage settings={siteData.settings} siteLang={lang} />}
                 />
                 <Route path="*" element={<NotFoundPage lang={lang} />} />
               </Routes>
